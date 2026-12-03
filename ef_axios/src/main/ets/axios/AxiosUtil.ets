@@ -15,7 +15,7 @@
  */
 import axios from '@ohos/axios'
 import { AxiosError, InternalAxiosRequestConfig, AxiosResponse, AxiosStatic } from '@ohos/axios';
-import { RandomUtil, Logger } from '@yunkss/ef_core';
+import { RandomUtil, Logger, EfContext } from '@yunkss/ef_core';
 import { SM2Sync, SM3Sync, SM4Sync } from '@yunkss/ef_crypto';
 import { ArrayList } from '@kit.ArkTS';
 import { JSONUtil, JSONObject } from '@yunkss/ef_json';
@@ -394,7 +394,7 @@ efAxios.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   AxiosUtil.convertRequestInfo(config);
   //是否开启日志
   if (efAxiosParams.isLogger) {
-    Logger.init('efAxios', getContext(), 0xFF00);
+    Logger.init('efAxios', EfContext.getContext(), 0xFF00);
     Logger.debug("--------请求信息---------", "");
     Logger.debug("--------请求URL:", (config.baseURL as string + config.url as string));
     Logger.debug("--------请求方式:", config.method as string);
@@ -426,7 +426,7 @@ efAxios.interceptors.response.use(async (response: AxiosResponse) => {
   }
   //是否开启日志
   if (efAxiosParams.isLogger) {
-    Logger.init('efAxios', getContext(), 0xFF00);
+    Logger.init('efAxios', EfContext.getContext(), 0xFF00);
     Logger.debug("--------响应信息---------", "");
     Logger.debug("--------响应状态:", response.status + "");
     Logger.debug("--------响应文本:", response.statusText);

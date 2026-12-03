@@ -18,7 +18,7 @@
 import { display, window } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { ToastUtil } from './ToastUtil';
-import { RandomUtil } from '@yunkss/ef_core';
+import { RandomUtil, EfContext } from '@yunkss/ef_core';
 import { efAlertOptions } from './efAlert';
 import { HashMap } from '@kit.ArkTS';
 
@@ -43,7 +43,7 @@ export class WinDialogUtil {
    * @returns
    */
   static async showAlert(options?: efAlertOptions): Promise<void> {
-    let ctx = getContext() as common.UIAbilityContext;
+    let ctx = EfContext.getAbilityContext();
     try {
       //当前窗口的编码
       let winName = 'efDialog' + RandomUtil.randomNumber(1000, 1000000);

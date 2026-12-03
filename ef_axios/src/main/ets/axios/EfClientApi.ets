@@ -25,6 +25,7 @@ import { EfAxiosConst } from '../EfAxiosConst';
 import { ClassConstructor } from 'class-transformer';
 import { plainToClass } from 'class-transformer';
 
+import { EfContext } from '@yunkss/ef_core';
 /**
  * @Author csx
  * @DateTime 2024/4/19 08:00:04
@@ -367,7 +368,7 @@ class EfClientApi {
         await efAxios.post<string, AxiosResponse<string>, FormData>(efClientParams.url, formData, {
           headers: addHead,
           baseURL: EfClientApi.appendBaseURL(efClientParams.baseUrl),
-          context: getContext(this) as common.UIAbilityContext,
+          context: EfContext.getAbilityContext(),
           onUploadProgress: (progressEvent: AxiosProgressEvent): void => {
             if (progressEvent && progressEvent.loaded && progressEvent.total) {
               //回调进度
@@ -404,7 +405,7 @@ class EfClientApi {
         efAxiosParams.loadingTxt = efClientParams.loadingTxt;
       }
       //获取上下文
-      let context = getContext(this) as common.UIAbilityContext;
+      let context = EfContext.getAbilityContext();
       let filesDir = context.filesDir;
       //组装下载路径
       let finalPath = filesDir + "/" + efClientParams.filePath;

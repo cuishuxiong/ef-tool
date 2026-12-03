@@ -6,6 +6,8 @@ export { CacheUtil } from './src/main/ets/core/cache/CacheUtil';
 
 export { GlobalContext } from './src/main/ets/core/cache/GlobalContext';
 
+export { EfContext } from './src/main/ets/core/cache/EfContext';
+
 export { GlobalThis } from './src/main/ets/core/cache/GlobalThis';
 
 export { cityJSON } from './src/main/ets/core/const/CityConst';

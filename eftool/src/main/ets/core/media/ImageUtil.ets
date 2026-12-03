@@ -23,7 +23,7 @@ import fs from '@ohos.file.fs';
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Feftool
  */
 import { image } from '@kit.ImageKit';
-import { Base64Util, StrUtil, OutDTO } from '@yunkss/ef_core';
+import { Base64Util, StrUtil, OutDTO, EfContext } from '@yunkss/ef_core';
 import { FileUtil } from './FileUtil';
 import { resourceManager } from '@kit.LocalizationKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
@@ -48,14 +48,14 @@ export class ImageUtil {
    * @returns 保存结果
    */
   static async pickerSave(buffer: ArrayBuffer): Promise<OutDTO<string>> {
-    // 创建文件管理器保存选项实例
-    const photoSaveOptions = new picker.PhotoSaveOptions();
+    // 创建文件保存选项实例
+    const saveOptions = new picker.DocumentSaveOptions();
     //设置默认文件名
-    photoSaveOptions.newFileNames = ['efPickerSave' + new Date().getTime() + '.jpg'] // 保存文件名（可选）
-    //创建照片选择器
-    const photoViewPicker = new picker.PhotoViewPicker;
-    //来气保存操作
-    let photoSaveResult = await photoViewPicker.save(photoSaveOptions);
+    saveOptions.newFileNames = ['efPickerSave' + new Date().getTime() + '.jpg'] // 保存文件名（可选）
+    //创建文件选择器(PhotoViewPicker.save自API 12起废弃)
+    const documentViewPicker = new picker.DocumentViewPicker(EfContext.getContext());
+    //拉起保存操作
+    let photoSaveResult = await documentViewPicker.save(saveOptions);
     //获取选择保存路径
     let uri = photoSaveResult[0];
     //打开文件
@@ -74,7 +74,7 @@ export class ImageUtil {
    * @returns 保存结果
    */
   static async pickerSaveGallery(buffer: ArrayBuffer): Promise<OutDTO<string>> {
-    const context = getContext();
+    const context = EfContext.getContext();
     let helper = photoAccessHelper.getPhotoAccessHelper(context);
     // onClick触发后10秒内通过createAsset接口创建图片文件，10秒后createAsset权限收回。
     let uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, 'png');
@@ -282,7 +282,7 @@ export class ImageUtil {
   static async packingFromPixelMap(target: image.PixelMap, format: string = 'image/png'): Promise<OutDTO<ArrayBuffer>> {
     const imagePacker: image.ImagePacker = image.createImagePacker();
     //转换
-    let res = await imagePacker.packing(target, { format: format, quality: 98 });
+    let res = await imagePacker.packToData(target, { format: format, quality: 98 });
     //释放资源
     imagePacker.release();
     //返回
@@ -317,9 +317,9 @@ export class ImageUtil {
    */
   static async getPixelMapFromMedia(resource: Resource): Promise<OutDTO<image.PixelMap>> {
     //获取资源管理器
-    let resourceManager = getContext().resourceManager;
+    let resourceManager = EfContext.getContext().resourceManager;
     //获取图片uint8数组
-    let uint8Array = resourceManager.getMediaContentSync(resource);
+    let uint8Array = resourceManager.getMediaContentSync(resource.id);
     //转换
     let pm = await ImageUtil.arrayBuffer2PixelMap(buffer.from(uint8Array).buffer);
     if (pm.getSuccess()) {

@@ -28,7 +28,7 @@ function loadingTxt(fontSize: string | number) {
   .fontColor("#fff")
 }
 
-@Entry({ routeName: 'efLoading', storage: LocalStorage.getShared() })
+@Entry({ routeName: 'efLoading', useSharedStorage: true })
 @Component
 struct efAlert {
   @State rotateAngle: number = 0;

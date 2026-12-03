@@ -14,7 +14,7 @@
  limitations under the License.
  */
 
-import { StrUtil } from '@yunkss/ef_core';
+import { StrUtil, EfContext } from '@yunkss/ef_core';
 import { fileUri } from '@kit.CoreFileKit';
 import fs from '@ohos.file.fs';
 import { common } from '@kit.AbilityKit';
@@ -38,7 +38,7 @@ export class FileUtil {
    * @returns
    */
   static getFilesDirPath(dirPath: string, fileName?: string): string {
-    let filePath = (getContext() as common.UIAbilityContext).filesDir; //根目录
+    let filePath = EfContext.getAbilityContext().filesDir; //根目录
     if (!StrUtil.isEmpty(dirPath)) {
       if (StrUtil.startsWith(dirPath, filePath)) { //路径中包含根目录，是完整路径。
         filePath = dirPath;
@@ -62,7 +62,7 @@ export class FileUtil {
    * @returns
    */
   static getCacheDirPath(dirPath: string, fileName?: string): string {
-    let filePath = getContext().cacheDir; //根目录
+    let filePath = EfContext.getContext().cacheDir; //根目录
     if (!StrUtil.isEmpty(dirPath)) {
       if (FileUtil.hasDirPath(dirPath)) { //路径中包含根目录，是完整路径。
         filePath = dirPath;
@@ -86,7 +86,7 @@ export class FileUtil {
    * @returns
    */
   static getTempDirPath(dirPath: string, fileName?: string): string {
-    let filePath = getContext().tempDir; //根目录
+    let filePath = EfContext.getContext().tempDir; //根目录
     if (!StrUtil.isEmpty(dirPath)) {
       if (FileUtil.hasDirPath(dirPath)) { //路径中包含根目录，是完整路径。
         filePath = dirPath;
@@ -108,9 +108,9 @@ export class FileUtil {
    * @param path 文件路径
    */
   static hasDirPath(path: string): boolean {
-    let filesDir = getContext().filesDir; //根目录
-    let cacheDir = getContext().cacheDir; //根目录
-    let tempDir = getContext().tempDir; //根目录
+    let filesDir = EfContext.getContext().filesDir; //根目录
+    let cacheDir = EfContext.getContext().cacheDir; //根目录
+    let tempDir = EfContext.getContext().tempDir; //根目录
     return StrUtil.startsWith(path, filesDir) || StrUtil.startsWith(path, cacheDir) ||
     StrUtil.startsWith(path, tempDir);
   }
@@ -232,7 +232,7 @@ export class FileUtil {
    * @returns
    */
   static getRawFileContentSync(path: string): Uint8Array {
-    let resourceManager = getContext().resourceManager;
+    let resourceManager = EfContext.getContext().resourceManager;
     return resourceManager.getRawFileContentSync(path);
   }
 
@@ -242,7 +242,7 @@ export class FileUtil {
    * @returns
    */
   static getRawFileContent(path: string): Promise<Uint8Array> {
-    let resourceManager = getContext().resourceManager;
+    let resourceManager = EfContext.getContext().resourceManager;
     return resourceManager.getRawFileContent(path);
   }
 

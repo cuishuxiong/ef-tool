@@ -91,10 +91,10 @@ export struct Cascade {
   private init() {
     try {
       //获取区域数据
-      let jsonStr = getContext().resourceManager.getRawFileContentSync("area.json");
+      let jsonStr = this.getUIContext().getHostContext()!.resourceManager.getRawFileContentSync("area.json");
       //转码
       let textCoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
-      let vStr = textCoder.decodeWithStream(jsonStr, { stream: false });
+      let vStr = textCoder.decodeToString(jsonStr, { stream: false });
       //获取数据
       this.provinceList = JSON.parse(vStr) as Array<City>;
       this.provinceList.forEach(province => {
@@ -154,13 +154,13 @@ export struct Cascade {
     return provList;
   }
 
-  build() {
-    Panel(this.show) {
+  @Builder
+  cascadeContent() {
       //顶部
       Column() {
         Row() {
           Text('请选择地区').fontWeight('bold').fontSize(UiConst.FONT_16)
-          Image(getContext().resourceManager.getMediaBase64ByNameSync("close"))
+          Image(this.getUIContext().getHostContext()!.resourceManager.getMediaBase64ByNameSync("close"))
             .width(UiConst.VP_15)
             .height(UiConst.VP_15)
             .onClick(() => {
@@ -241,7 +241,7 @@ export struct Cascade {
                     .cityTxtColor()
                     .fontColor(item.code == this.selectData.provinceCode ? "#1989fa" : "#323233")
                   if (item.code == this.selectData.provinceCode) {
-                    Image(getContext().resourceManager.getMediaBase64ByNameSync("ok")).width(UiConst.VP_15).height(UiConst.VP_15)
+                    Image(this.getUIContext().getHostContext()!.resourceManager.getMediaBase64ByNameSync("ok")).width(UiConst.VP_15).height(UiConst.VP_15)
                   }
                 }
                 if (this.selectIndex === 1) {
@@ -249,7 +249,7 @@ export struct Cascade {
                     .cityTxtColor()
                     .fontColor(item.code == this.selectData.cityCode ? "#1989fa" : "#323233")
                   if (item.code == this.selectData.cityCode) {
-                    Image(getContext().resourceManager.getMediaBase64ByNameSync("ok")).width(UiConst.VP_15).height(UiConst.VP_15)
+                    Image(this.getUIContext().getHostContext()!.resourceManager.getMediaBase64ByNameSync("ok")).width(UiConst.VP_15).height(UiConst.VP_15)
                   }
                 }
                 if (this.selectIndex === 2) {
@@ -257,7 +257,7 @@ export struct Cascade {
                     .cityTxtColor()
                     .fontColor(item.code == this.selectData.areaCode ? "#1989fa" : "#323233")
                   if (item.code == this.selectData.areaCode) {
-                    Image(getContext().resourceManager.getMediaBase64ByNameSync("ok")).width(UiConst.VP_15).height(UiConst.VP_15)
+                    Image(this.getUIContext().getHostContext()!.resourceManager.getMediaBase64ByNameSync("ok")).width(UiConst.VP_15).height(UiConst.VP_15)
                   }
                 }
               }
@@ -317,14 +317,17 @@ export struct Cascade {
       .width("100%")
       .alignItems(VerticalAlign.Top)
       .padding({ left: UiConst.NUMBER_20 })
-    }
-    .type(PanelType.CUSTOM)
-    .dragBar(false)
-    .height(PanelHeight.WRAP_CONTENT)
-    .customHeight(600)
-    // .backgroundColor("#22000000")
-    // .backgroundMask(UiConst.DIALOG_CANCEL_COLOR)
-    .position({ x: 0, y: 0 })
+  }
+
+  build() {
+    Column()
+      .width(0)
+      .height(0)
+      .bindSheet($$this.show, this.cascadeContent(), {
+        height: 600,
+        dragBar: false,
+        showClose: false
+      })
   }
 }
 

@@ -6,6 +6,7 @@
     "pages/PrefIndex",
     "pages/Three",
     "pages/Login",
-    "pages/Home"
+    "pages/Home",
+    "pages/DevVerify"
   ]
 }

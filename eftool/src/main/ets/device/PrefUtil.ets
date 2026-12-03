@@ -18,6 +18,7 @@ import dataPreferences from '@ohos.data.preferences';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { preferences } from '@kit.ArkData';
 
+import { EfContext } from '@yunkss/ef_core';
 /**
  * @Author 幻凡ss
  * @DateTime 2024/7/4 00:12
@@ -42,7 +43,7 @@ export class PrefUtil {
     if (name) {
       PrefUtil.prefName = name;
     }
-    PrefUtil.pref = dataPreferences.getPreferencesSync(getContext(), { name: PrefUtil.prefName })
+    PrefUtil.pref = dataPreferences.getPreferencesSync(EfContext.getContext(), { name: PrefUtil.prefName })
   }
 
   private static getStore(): dataPreferences.Preferences | null {

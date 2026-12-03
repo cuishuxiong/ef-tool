@@ -16,7 +16,7 @@
 
 import { display, window } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
-import { Logger, RandomUtil } from '@yunkss/ef_core';
+import { Logger, RandomUtil, EfContext } from '@yunkss/ef_core';
 import { efAxiosLoadingOptions, ImgLayout, LoadingShape } from './axiosLoading';
 
 import('./axiosLoading'); // 引入命名路由页面
@@ -44,7 +44,7 @@ export class WinLoadingUtil {
    * @returns
    */
   static async showLoading(options?: efAxiosLoadingOptions): Promise<void> {
-    let ctx = getContext() as common.UIAbilityContext;
+    let ctx = EfContext.getAbilityContext();
     //创建后计数器加一  思路由coder_liu提供
     WinLoadingUtil.showTimes += 1
     if (WinLoadingUtil.showTimes > 1) {

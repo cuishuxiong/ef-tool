@@ -18,7 +18,7 @@ import { filePreview } from '@kit.PreviewKit';
 import common from '@ohos.app.ability.common';
 import { fileUri } from '@kit.CoreFileKit';
 import { ToastUtil } from '../prompt/ToastUtil';
-import { OutDTO } from '@yunkss/ef_core';
+import { OutDTO, EfContext } from '@yunkss/ef_core';
 
 
 /**
@@ -76,7 +76,7 @@ export class PreviewUtil {
    */
   private static async openPreview(type: string, uri: string): Promise<void> {
     //获取上下文
-    let uiContext = getContext() as common.UIAbilityContext;
+    let uiContext = EfContext.getAbilityContext();
     //预览格式判断
     let result = PreviewUtil.rightFileSuffix(type, uri);
     if (result.getSuccess()) {
@@ -110,7 +110,7 @@ export class PreviewUtil {
    * @returns
    */
   static async canPreview(uri: string): Promise<boolean> {
-    return await filePreview.canPreview(getContext() as common.UIAbilityContext, uri);
+    return await filePreview.canPreview(EfContext.getAbilityContext(), uri);
   }
 
   /**

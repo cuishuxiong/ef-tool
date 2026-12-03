@@ -19,6 +19,7 @@ import { common } from '@kit.AbilityKit';
 import { cameraPicker as picker } from '@kit.CameraKit';
 
 
+import { EfContext } from '@yunkss/ef_core';
 /**
  * @Author csx
  * @DateTime 2024/5/11 09:30:05
@@ -31,7 +32,7 @@ export class CameraUtil {
    * @returns
    */
   static async picker(): Promise<picker.PickerResult> {
-    let mContext = getContext() as common.Context;
+    let mContext = EfContext.getContext();
     let pickerProfile: picker.PickerProfile = {
       cameraPosition: camera.CameraPosition.CAMERA_POSITION_BACK
     };

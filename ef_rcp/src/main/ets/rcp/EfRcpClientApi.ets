@@ -21,7 +21,7 @@ import { JSON } from '@kit.ArkTS';
 import fs from '@ohos.file.fs';
 import { RcpLoadingUtil } from '../ui/RcpLoadingUtil';
 import { RcpImgLayout, RcpLoadingShape } from '../ui/rcpLoading';
-import { CacheUtil, StringBuilder } from '@yunkss/ef_core';
+import { CacheUtil, StringBuilder, EfContext } from '@yunkss/ef_core';
 import { common } from '@kit.AbilityKit';
 import { fileUri } from '@kit.CoreFileKit';
 import { BusinessError } from '@kit.BasicServicesKit';
@@ -552,7 +552,7 @@ export class EfRcpClientApi {
     cls?: ClassConstructor<E>): Promise<EfRcpResponse<E>> {
     try {
       //根路径
-      let filesDir = (getContext() as common.UIAbilityContext).filesDir;
+      let filesDir = EfContext.getAbilityContext().filesDir;
       //获取文件全路径
       let filePath = filesDir + "/" + downloadParam.fileName;
       //获取文件名
@@ -636,7 +636,7 @@ export class EfRcpClientApi {
     cls?: ClassConstructor<E>): Promise<EfRcpResponse<E>> {
     try {
       //根路径
-      let filesDir = (getContext() as common.UIAbilityContext).filesDir;
+      let filesDir = EfContext.getAbilityContext().filesDir;
       //获取保存路径
       let finalPath = filesDir + "/" + downloadParam.fileName;
       //创建stream

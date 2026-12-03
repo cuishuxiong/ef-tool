@@ -17,6 +17,7 @@ export {
   PhoneUtil,
   CacheUtil,
   GlobalContext,
+  EfContext,
   GlobalThis,
   CommonConst,
   Base64Util,

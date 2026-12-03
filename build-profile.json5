@@ -1,107 +1,120 @@
 {
-  "app": {
-    "signingConfigs": [
+  app: {
+    signingConfigs: [
       {
-        "name": "eftool",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "/Users/csx/eftoolKey/eftoolProd.cer",
-          "storePassword": "0000001AF913B22E22C40A5CBCE78456CA6E7C3098AB04F5518B2902C31B46F48ABBA0EC770FBB71F4CF",
-          "keyAlias": "eftool",
-          "keyPassword": "0000001ADFBDCC744AB2767A7F03EFC5050D5717A225F9C1DB984FF9148A11ECFF6B51EF4F866354EC03",
-          "profile": "/Users/csx/eftoolKey/eftoolProd.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "/Users/csx/eftoolKey/eftool.p12"
-        }
+        name: 'eftool',
+        type: 'HarmonyOS',
+        material: {
+          certpath: '/Users/csx/eftoolKey/eftoolProd.cer',
+          storePassword: '0000001AF913B22E22C40A5CBCE78456CA6E7C3098AB04F5518B2902C31B46F48ABBA0EC770FBB71F4CF',
+          keyAlias: 'eftool',
+          keyPassword: '0000001ADFBDCC744AB2767A7F03EFC5050D5717A225F9C1DB984FF9148A11ECFF6B51EF4F866354EC03',
+          profile: '/Users/csx/eftoolKey/eftoolProd.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: '/Users/csx/eftoolKey/eftool.p12',
+        },
       },
       {
-        "name": "debug",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "/Users/csx/.ohos/config/debug_ef-tool_UCv0ZIleBZjB3LgKrY1NJeLWpi9upmIs1uxjJdwOZh4=.cer",
-          "storePassword": "0000001B7D85D469F6A3F9EDD0A63BAACB9C8EA96893C09C164BE7FB5E52237E6903483F16CFDCF9FE225A",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001B8D422E95AFC7F431406296CE6C0B257A58F9BA84393F2BF3BD8B26736D66432C915FD831593071",
-          "profile": "/Users/csx/.ohos/config/debug_ef-tool_UCv0ZIleBZjB3LgKrY1NJeLWpi9upmIs1uxjJdwOZh4=.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "/Users/csx/.ohos/config/debug_ef-tool_UCv0ZIleBZjB3LgKrY1NJeLWpi9upmIs1uxjJdwOZh4=.p12"
-        }
-      }
-    ],
-    "products": [
-      {
-        "name": "default",
-        "signingConfig": "eftool",
-        "compatibleSdkVersion": "5.1.0(18)",
-        "targetSdkVersion": "26.0.0",
-        "runtimeOS": "HarmonyOS"
-      }
-    ],
-    "buildModeSet": [
-      {
-        "name": "debug",
+        name: 'debug',
+        type: 'HarmonyOS',
+        material: {
+          certpath: '/Users/csx/.ohos/config/debug_ef-tool_UCv0ZIleBZjB3LgKrY1NJeLWpi9upmIs1uxjJdwOZh4=.cer',
+          storePassword: '0000001B7D85D469F6A3F9EDD0A63BAACB9C8EA96893C09C164BE7FB5E52237E6903483F16CFDCF9FE225A',
+          keyAlias: 'debugKey',
+          keyPassword: '0000001B8D422E95AFC7F431406296CE6C0B257A58F9BA84393F2BF3BD8B26736D66432C915FD831593071',
+          profile: '/Users/csx/.ohos/config/debug_ef-tool_UCv0ZIleBZjB3LgKrY1NJeLWpi9upmIs1uxjJdwOZh4=.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: '/Users/csx/.ohos/config/debug_ef-tool_UCv0ZIleBZjB3LgKrY1NJeLWpi9upmIs1uxjJdwOZh4=.p12',
+        },
       },
       {
-        "name": "release"
-      }
-    ]
+        name: 'default',
+        type: 'HarmonyOS',
+        material: {
+          certpath: '/Users/csx/.ohos/config/default_ef-tool_PzDRYIG9tIOIm2F0w2J3CLOygQeOIdjrVuxj0e7jo=.cer',
+          keyAlias: 'debugKey',
+          keyPassword: '0000001a11a5c2dccafd96c644906ef01a87ac7fea12148c9c95ecaa604f9ebcb1afda5b0ddc1e98b3c5',
+          profile: '/Users/csx/.ohos/config/default_ef-tool_PzDRYIG9tIOIm2F0w2J3CLOygQeOIdjrVuxj0e7jo=.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: '/Users/csx/.ohos/config/default_ef-tool_PzDRYIG9tIOIm2F0w2J3CLOygQeOIdjrVuxj0e7jo=.p12',
+          storePassword: '0000001a11a5c2dccafd96c644906ef01a87ac7fea12148c9c95ecaa604f9ebcb1afda5b0ddc1e98b3c5',
+        },
+      },
+    ],
+    products: [
+      {
+        name: 'default',
+        signingConfig: 'default',
+        compatibleSdkVersion: '5.1.0(18)',
+        targetSdkVersion: '26.0.0',
+        runtimeOS: 'HarmonyOS',
+      },
+    ],
+    buildModeSet: [
+      {
+        name: 'debug',
+      },
+      {
+        name: 'release',
+      },
+    ],
   },
-  "modules": [
+  modules: [
     {
-      "name": "entry",
-      "srcPath": "./entry",
-      "targets": [
+      name: 'entry',
+      srcPath: './entry',
+      targets: [
         {
-          "name": "default",
-          "applyToProducts": [
-            "default"
-          ]
-        }
-      ]
+          name: 'default',
+          applyToProducts: [
+            'default',
+          ],
+        },
+      ],
     },
     {
-      "name": "eftool",
-      "srcPath": "./eftool"
+      name: 'eftool',
+      srcPath: './eftool',
     },
     {
-      "name": "ef_axios",
-      "srcPath": "./ef_axios",
+      name: 'ef_axios',
+      srcPath: './ef_axios',
     },
     {
-      "name": "ef_rcp",
-      "srcPath": "./ef_rcp",
+      name: 'ef_rcp',
+      srcPath: './ef_rcp',
     },
     {
-      "name": "ef_core",
-      "srcPath": "./ef_core",
+      name: 'ef_core',
+      srcPath: './ef_core',
     },
     {
-      "name": "ef_json",
-      "srcPath": "./ef_json",
+      name: 'ef_json',
+      srcPath: './ef_json',
     },
     {
-      "name": "ef_crypto",
-      "srcPath": "./ef_crypto",
+      name: 'ef_crypto',
+      srcPath: './ef_crypto',
     },
     {
-      "name": "ef_device",
-      "srcPath": "./ef_device",
+      name: 'ef_device',
+      srcPath: './ef_device',
     },
     {
-      "name": "ef_ui",
-      "srcPath": "./ef_ui",
+      name: 'ef_ui',
+      srcPath: './ef_ui',
     },
     {
-      "name": "ef_media",
-      "srcPath": "./ef_media",
+      name: 'ef_media',
+      srcPath: './ef_media',
     },
     {
-      "name": "ef_audio",
-      "srcPath": "./ef_audio",
+      name: 'ef_audio',
+      srcPath: './ef_audio',
     },
     {
-      "name": "ef_ai",
-      "srcPath": "./ef_ai",
-    }
-  ]
+      name: 'ef_ai',
+      srcPath: './ef_ai',
+    },
+  ],
 }

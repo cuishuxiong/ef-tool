@@ -20,6 +20,7 @@ import { bundleManager, common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { ToastUtil } from '../../ui/prompt/ToastUtil';
 
+import { EfContext } from '@yunkss/ef_core';
 /**
  * @Author csx
  * @DateTime 2024/2/2 21:33
@@ -83,7 +84,7 @@ export class AuthUtil {
   static async reqPermissionsFromUser(permissions: Permissions, callBack: (index: number) => void): Promise<void> {
     let atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
     // requestPermissionsFromUser会判断权限的授权状态来决定是否唤起弹窗
-    let request = await atManager.requestPermissionsFromUser(getContext() as common.UIAbilityContext, [permissions]);
+    let request = await atManager.requestPermissionsFromUser(EfContext.getAbilityContext(), [permissions]);
     let grantStatus: Array<number> = request.authResults;
     let length: number = grantStatus.length;
     for (let i = 0; i < length; i++) {
@@ -106,7 +107,7 @@ export class AuthUtil {
   static async reqPermissions(permissions: Permissions): Promise<number> {
     let atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
     // requestPermissionsFromUser会判断权限的授权状态来决定是否唤起弹窗
-    let request = await atManager.requestPermissionsFromUser(getContext() as common.UIAbilityContext, [permissions]);
+    let request = await atManager.requestPermissionsFromUser(EfContext.getAbilityContext(), [permissions]);
     let grantStatus: Array<number> = request.authResults;
     let length: number = grantStatus.length;
     for (let i = 0; i < length; i++) {
@@ -129,7 +130,7 @@ export class AuthUtil {
   static async reqPermissionsList(permissions: Array<Permissions>): Promise<boolean> {
     let atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
     // requestPermissionsFromUser会判断权限的授权状态来决定是否唤起弹窗
-    let request = await atManager.requestPermissionsFromUser(getContext() as common.UIAbilityContext, permissions);
+    let request = await atManager.requestPermissionsFromUser(EfContext.getAbilityContext(), permissions);
     let grantStatus: Array<number> = request.authResults;
     //鉴权结果
     let result: boolean = true;

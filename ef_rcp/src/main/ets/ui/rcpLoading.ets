@@ -30,7 +30,7 @@ function loadingTxt(fontSize: string | number) {
  * @TODO rcpLoading loading组件
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_rcp
  */
-@Entry({ routeName: 'rcpLoading', storage: LocalStorage.getShared() })
+@Entry({ routeName: 'rcpLoading', useSharedStorage: true })
 @Component
 struct rcpLoading {
   @State rotateAngle: number = 0;

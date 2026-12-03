@@ -22,7 +22,7 @@ import { WinDialogUtil } from './WinDialogUtil';
  * @DateTime 2024/5/24 21:05
  * @TODO Loading
  */
-@Entry({ routeName: 'efAlert', storage: LocalStorage.getShared() })
+@Entry({ routeName: 'efAlert', useSharedStorage: true })
 @Component
 struct efAlert {
   /**
@@ -55,7 +55,7 @@ struct efAlert {
             .padding({ left: UiConst.NUMBER_50, right: UiConst.NUMBER_50 })
             .onClick(() => {
               //当前窗体名称
-              let winName = LocalStorage.getShared().get<string>("efDialogName");
+              let winName = this.getUIContext().getSharedLocalStorage()?.get<string>("efDialogName");
               //确定点击事件
               this.getUIContext().runScopedTask(() => {
                 if (this.options.okCallBack) {
@@ -79,7 +79,7 @@ struct efAlert {
             .padding({ left: UiConst.NUMBER_50, right: UiConst.NUMBER_50 })
             .onClick(() => {
               //当前窗体名称
-              let winName = LocalStorage.getShared().get<string>("efDialogName");
+              let winName = this.getUIContext().getSharedLocalStorage()?.get<string>("efDialogName");
               //取消点击事件
               this.getUIContext().runScopedTask(() => {
                 if (this.options.cancelCallBack) {

@@ -215,7 +215,7 @@ export class AESSync {
     //判断是否完成
     let finalOutput = cipher.doFinalSync(null);
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
-    return decode.decodeWithStream(updateOutput.data);
+    return decode.decodeToString(updateOutput.data);
   }
 
   /**

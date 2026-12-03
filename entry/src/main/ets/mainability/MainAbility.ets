@@ -3,6 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { efAxiosParams } from '@yunkss/eftool';
 
+import { AppConfig } from '../common/AppConfig';
 export default class MainAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onCreate');
@@ -17,7 +18,7 @@ export default class MainAbility extends UIAbility {
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
     //关于efAxios的配置
     efAxiosParams.loadingTxt = '小的快马加鞭...';
-    efAxiosParams.baseURL = 'http://192.168.0.100:18088';
+    efAxiosParams.baseURL = AppConfig.BASE_URL;
     efAxiosParams.isAllEncrypt = false;
     efAxiosParams.sm2PubKey =
       '04ba3bc3c5834d9ad1a7d81c4b49cf1209d2f28e4a97c73b75d6561792a2bfafe811e0284692006b0ce1b51f8aadfd65241d80eb979365048253408f5d705ec17b';

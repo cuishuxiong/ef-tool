@@ -14,8 +14,7 @@
  limitations under the License.
  */
 
-import promptAction from '@ohos.promptAction'
-import { UiConst as Const } from '@yunkss/ef_core'
+import { UiConst as Const, EfContext } from '@yunkss/ef_core'
 
 /**
  * @Author csx
@@ -33,7 +32,7 @@ export class ToastUtil {
     if (!options) {
       options = new toastOptions();
     }
-    promptAction.showToast({
+    EfContext.getUIContext().getPromptAction().showToast({
       message: msg,
       duration: options.duration ? options.duration : Const.ANIMATION_DURATION,
       bottom: options.bottom ? options.bottom : '20vp',

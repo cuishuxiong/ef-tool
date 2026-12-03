@@ -1,11 +1,13 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
-import { Logger, NotificationUtil, ImmersionUtil, KvUtil, GlobalContext } from '@yunkss/eftool'
+import { Logger, NotificationUtil, ImmersionUtil, KvUtil, GlobalContext, EfContext } from '@yunkss/eftool'
 
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    //eftool 3.0 起需先初始化统一上下文
+    EfContext.init(this.context);
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onCreate');
   }
 
@@ -35,7 +37,11 @@ export default class EntryAbility extends UIAbility {
     //   '04ba3bc3c5834d9ad1a7d81c4b49cf1209d2f28e4a97c73b75d6561792a2bfafe811e0284692006b0ce1b51f8aadfd65241d80eb979365048253408f5d705ec17b';
     //初始化
     let imm = new ImmersionUtil();
-    windowStage.loadContent('pages/Login', (err, data) => {
+    //调试: aa start ... --ps page pages/DevVerify 可直接打开自测页
+    let startPage = (this.launchWant?.parameters?.['page'] as string) ?? 'pages/Login';
+    windowStage.loadContent(startPage, (err, data) => {
+      //主窗口内容加载完成后初始化UIContext
+      EfContext.initByWindowStage(windowStage);
       GlobalContext.getContext().setT<KvUtil>("kvUtil", kvUtil);
       //调用沉浸式设置方法
       imm.immersiveWindow(windowStage, true, true);

@@ -63,20 +63,20 @@ struct Home {
    * 构建页面
    */
   @Builder
-  PageMap() {
-    if (this.pageName === "RcpPage") {
+  PageMap(name: string) {
+    if (name === "RcpPage") {
       RcpPage()
     }
-    if (this.pageName === "KvPage") {
+    if (name === "KvPage") {
       KvPage()
     }
-    if (this.pageName === "CryptoPage") {
+    if (name === "CryptoPage") {
       Crypto()
     }
-    if (this.pageName === "WelcomePage") {
+    if (name === "WelcomePage") {
       Welcome()
     }
-    if (this.pageName === "IndexPage") {
+    if (name === "IndexPage") {
       Index()
     }
   }

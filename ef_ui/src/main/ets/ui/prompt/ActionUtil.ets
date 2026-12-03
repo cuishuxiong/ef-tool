@@ -14,9 +14,8 @@
  limitations under the License.
  */
 
-import promptAction from '@ohos.promptAction'
 
-import { UiConst as Const } from '@yunkss/ef_core'
+import { UiConst as Const, EfContext } from '@yunkss/ef_core'
 import { Button } from '@system.prompt';
 import { ToastUtil } from './ToastUtil';
 
@@ -69,7 +68,7 @@ export class ActionUtil {
       }
     })
 
-    let action = promptAction.showActionMenu({
+    let action = EfContext.getUIContext().getPromptAction().showActionMenu({
       title: options.title,
       buttons: resBtn,
       isModal: options.isModal,
@@ -117,7 +116,7 @@ export class ActionUtil {
         }
       }
     })
-    let action = promptAction.showActionMenu({
+    let action = EfContext.getUIContext().getPromptAction().showActionMenu({
       title: options.title,
       buttons: btns
     });
@@ -202,7 +201,7 @@ export class ActionUtil {
         action: () => options.clickCallBack(item)
       })
     })
-    ActionSheet.show({
+    EfContext.getUIContext().showActionSheet({
       title: options.title,
       message: options.msg,
       autoCancel: options.autoCancel,

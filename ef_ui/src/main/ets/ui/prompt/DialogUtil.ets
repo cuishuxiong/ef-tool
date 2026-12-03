@@ -14,9 +14,8 @@
  limitations under the License.
  */
 
-import promptAction from '@ohos.promptAction'
 
-import { UiConst as Const } from '@yunkss/ef_core'
+import { UiConst as Const, EfContext } from '@yunkss/ef_core'
 import { Button } from '@system.prompt';
 
 /**
@@ -84,7 +83,7 @@ export class DialogUtil {
       })
     }
     //创建弹框
-    let dialogResult = promptAction.showDialog({
+    let dialogResult = EfContext.getUIContext().getPromptAction().showDialog({
       title: options.title,
       message: options.msg,
       alignment: options.alignment,
@@ -216,7 +215,7 @@ export class DialogUtil {
     }
 
     //创建警告弹框
-    AlertDialog.show({
+    EfContext.getUIContext().showAlertDialog({
       title: options.title,
       subtitle: options.subtitle,
       maskRect: options.maskRect,

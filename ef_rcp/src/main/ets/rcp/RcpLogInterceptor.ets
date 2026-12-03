@@ -20,6 +20,7 @@ import { efRcpConfig } from './efRcpConfig';
 import { EfRcpError } from './EfRcpError';
 
 
+import { EfContext } from '@yunkss/ef_core';
 /**
  * @Author csx
  * @DateTime 2024/7/24 00:02
@@ -34,7 +35,7 @@ export class RcpLogInterceptor implements rcp.Interceptor {
    * @returns
    */
   async intercept(context: rcp.RequestContext, next: rcp.RequestHandler): Promise<rcp.Response> {
-    Logger.init('efRcp', getContext(), 0xFF00);
+    Logger.init('efRcp', EfContext.getContext(), 0xFF00);
     try {
       //获取当前请求url
       const url = context.request.url.href;

@@ -14,7 +14,6 @@
  limitations under the License.
  */
 
-import { promptAction } from '@kit.ArkUI'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
 import { BusinessError, request } from '@kit.BasicServicesKit'
 import { util } from '@kit.ArkTS'
@@ -50,7 +49,7 @@ export struct ImgPreviewUtil {
 
   //缓存图片
   downLoadImg(url: ResourceStr) {
-    let context = getContext(this)
+    let context = this.getUIContext().getHostContext()!
     let filesDir = context.filesDir
     let uuid = util.generateRandomUUID(true);
     this.filePath = filesDir + '/' + uuid + '.jpg'
@@ -79,19 +78,19 @@ export struct ImgPreviewUtil {
     if (res == SaveButtonOnClickResult.SUCCESS) {
       try {
         //拷贝文件
-        let context = getContext()
+        let context = this.getUIContext().getHostContext()!
         let phAccessHelper = photoAccessHelper.getPhotoAccessHelper(context)
         let assetChangeRequest: photoAccessHelper.MediaAssetChangeRequest =
           photoAccessHelper.MediaAssetChangeRequest.createImageAssetRequest(context, this.filePath)
         await phAccessHelper.applyChanges(assetChangeRequest);
         console.info('ImgToUp_saveImg success, uri: ' + assetChangeRequest.getAsset().uri)
-        promptAction.showToast({ message: '保存成功' })
+        this.getUIContext().getPromptAction().showToast({ message: '保存成功' })
       } catch (err) {
         console.error(`ImgToUp_saveImg failed, error: ${err.code}, ${err.message}`)
-        promptAction.showToast({ message: '保存失败' })
+        this.getUIContext().getPromptAction().showToast({ message: '保存失败' })
       }
     } else {
-      promptAction.showToast({ message: '保存失败' })
+      this.getUIContext().getPromptAction().showToast({ message: '保存失败' })
       console.error('ImgToUp_SaveButtonOnClickResult create asset failed');
     }
   }

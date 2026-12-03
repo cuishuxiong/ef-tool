@@ -30,7 +30,7 @@ function loadingTxt(fontSize: string | number) {
  * @TODO Loading
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_axios
  */
-@Entry({ routeName: 'efAxiosLoading', storage: LocalStorage.getShared() })
+@Entry({ routeName: 'efAxiosLoading', useSharedStorage: true })
 @Component
 struct efAxiosLoading {
   @State rotateAngle: number = 0;

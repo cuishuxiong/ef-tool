@@ -1,6 +1,5 @@
 import { SAPlayMode, SAPlayModeIcon, SongItemUrl } from './type'
 import { getRandomFromRange, sa_throttle, sa_timeFormat } from './utils'
-import { promptAction } from '@kit.ArkUI'
 import { EfAVPlayer, EfAVPlayerState } from '../../../../../Index'
 
 @Component
@@ -153,7 +152,7 @@ export struct EfAudioPlayer {
       case SAPlayMode.order:
         if (this.songPlayIndex + 1 >= this.songList.length) {
           // this.songPlayIndex = 0
-          promptAction.showToast({ message: `已经是最后一首` })
+          this.getUIContext().getPromptAction().showToast({ message: `已经是最后一首` })
           return
         } else {
           this.songPlayIndex++

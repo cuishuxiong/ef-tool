@@ -263,7 +263,7 @@ export class StrUtil {
     try {
       let arr = Base64Util.decodeSync(str);
       let decoder = new util.TextDecoder();
-      let newArr = decoder.decodeWithStream(arr)
+      let newArr = decoder.decodeToString(arr)
       if (str.length != newArr.length) {
         return true;
       }

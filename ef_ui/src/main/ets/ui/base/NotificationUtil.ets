@@ -17,7 +17,7 @@
 import notificationManager from '@ohos.notificationManager';
 import Base from '@ohos.base';
 import { common, Want, wantAgent } from '@kit.AbilityKit';
-import { RandomUtil } from '@yunkss/ef_core';
+import { RandomUtil, EfContext } from '@yunkss/ef_core';
 import { ToastUtil } from '../prompt/ToastUtil';
 import { image } from '@kit.ImageKit';
 
@@ -42,7 +42,7 @@ export class NotificationUtil {
     //true为授权
     if (!isAuth) {
       //未授权，尝试拉起授权
-      notificationManager.requestEnableNotification(getContext() as common.UIAbilityContext,
+      notificationManager.requestEnableNotification(EfContext.getAbilityContext(),
         (err: Base.BusinessError) => {
           if (err) {
             callBack(-1);
@@ -61,7 +61,7 @@ export class NotificationUtil {
    */
   private static createWantAgent(noticeId: number): wantAgent.WantAgentInfo {
     //获取当前上下文对象
-    let ctx = getContext() as common.UIAbilityContext;
+    let ctx = EfContext.getAbilityContext();
     let wantAgentInfo: wantAgent.WantAgentInfo = {
       wants: [
         {
@@ -329,7 +329,7 @@ export class NotificationUtil {
       options.expandedTitle = '默认展开标题';
     }
     if (!options.picture) {
-      let imageArray = getContext().resourceManager.getMediaByNameSync("notice");
+      let imageArray = EfContext.getContext().resourceManager.getMediaByNameSync("notice");
       let imageResource = image.createImageSource(imageArray.buffer as ArrayBuffer);
       let picture = await imageResource.createPixelMap();
       options.picture = picture;

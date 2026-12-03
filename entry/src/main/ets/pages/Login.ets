@@ -22,6 +22,7 @@ import lottie from '@ohos/lottie';
 import { rcp } from '@kit.RemoteCommunicationKit';
 
 
+import { AppConfig } from '../common/AppConfig';
 class User {
   account?: string;
   pwd?: string;
@@ -78,7 +79,7 @@ export struct Login {
     this.lottieStr = resStr.decodeToString(getContext(this).resourceManager.getRawFileContentSync('csx.json'));
 
     efRcp
-      .setBaseURL("http://aliyunmr.com:18088")
+      .setBaseURL(AppConfig.BASE_URL)
       .enableLogInterceptor()
       .setLoadingContent('充值有大礼包...')
       .addCommonHeaders({

@@ -19,6 +19,7 @@ import { display, window } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { ToastUtil } from '../prompt/ToastUtil';
 
+import { EfContext } from '@yunkss/ef_core';
 /**
  * @Author csx
  * @DateTime 2024/4/3 09:11:04
@@ -54,7 +55,7 @@ export class WindowUtil {
       let windowClass = await window.createWindow({
         name: options.name,
         windowType: options.windowType,
-        ctx: getContext() as common.UIAbilityContext
+        ctx: EfContext.getAbilityContext()
       });
       //将窗口缓存
       WindowUtil.cacheWindow = windowClass;

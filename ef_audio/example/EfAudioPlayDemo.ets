@@ -1,5 +1,4 @@
 
-import { promptAction } from '@kit.ArkUI'
 import { EfAudioPlayer } from '../Index'
 import { SongItemUrl } from '../src/main/ets/ui/Ef_audio_player/type'
 
@@ -41,41 +40,41 @@ export struct EfAudioPlayDemo {
         songList: this.songList.map(v => v.url),
         songPlayIndex: this.songPlayIndex,
         onVolumnChange: (v) => {
-          promptAction.showToast({ message: `音量改变` + v })
+          this.getUIContext().getPromptAction().showToast({ message: `音量改变` + v })
         },
         onTimeUpdate: (t => {
-          // promptAction.showToast({ message: `${t}` })
+          // this.getUIContext().getPromptAction().showToast({ message: `${t}` })
         }),
         onPaused: () => {
-          promptAction.showToast({ message: `暂停了` })
+          this.getUIContext().getPromptAction().showToast({ message: `暂停了` })
         },
         onPlay: () => {
-          promptAction.showToast({ message: `播放了` })
+          this.getUIContext().getPromptAction().showToast({ message: `播放了` })
         },
         onPlayModeIndex: (mode) => {
-          promptAction.showToast({ message: `播放模式改变${mode}` })
+          this.getUIContext().getPromptAction().showToast({ message: `播放模式改变${mode}` })
         },
         onMuted: () => {
-          promptAction.showToast({ message: `静音了` })
+          this.getUIContext().getPromptAction().showToast({ message: `静音了` })
         },
         onError: (stateError) => {
-          AlertDialog.show({ message: JSON.stringify(stateError, null, 2) })
+          this.getUIContext().showAlertDialog({ message: JSON.stringify(stateError, null, 2) })
         },
         onPlayIndexChange: (index) => {
-          promptAction.showToast({ message: `歌曲序号${index}` })
+          this.getUIContext().getPromptAction().showToast({ message: `歌曲序号${index}` })
         },
         onNext: (index) => {
-          promptAction.showToast({ message: `下一首${index}` })
+          this.getUIContext().getPromptAction().showToast({ message: `下一首${index}` })
         },
 
         onPrevious: (index) => {
-          promptAction.showToast({ message: `上一首${index}` })
+          this.getUIContext().getPromptAction().showToast({ message: `上一首${index}` })
         },
         onStateChange: (state) => {
-          promptAction.showToast({ message: `播放状态${state}` })
+          this.getUIContext().getPromptAction().showToast({ message: `播放状态${state}` })
         },
         onSeek: (time) => {
-          promptAction.showToast({ message: `${time}` })
+          this.getUIContext().getPromptAction().showToast({ message: `${time}` })
         }
       })
 

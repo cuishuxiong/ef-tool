@@ -366,7 +366,7 @@ export class CryptoSyncUtil {
       decryptText = mergeText;
     }
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
-    return decode.decodeWithStream(decryptText);
+    return decode.decodeToString(decryptText);
   }
 
   /**
@@ -395,7 +395,7 @@ export class CryptoSyncUtil {
     //封装加密所需数据
     let updateOutput = encoder.doFinalSync({ data: cryptoArr });
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
-    return decode.decodeWithStream(updateOutput.data);
+    return decode.decodeToString(updateOutput.data);
   }
 
   /**

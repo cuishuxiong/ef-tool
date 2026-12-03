@@ -17,7 +17,7 @@
 
 import { display, window } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
-import { RandomUtil } from '@yunkss/ef_core';
+import { RandomUtil, EfContext } from '@yunkss/ef_core';
 import { ToastUtil } from './ToastUtil';
 import { efLoadingOptions, ImgLayout, LoadingShape } from './efLoading';
 
@@ -42,7 +42,7 @@ export class WinLoadingUtil {
    * @returns
    */
   static async showLoading(options?: efLoadingOptions): Promise<void> {
-    let ctx = getContext() as common.UIAbilityContext;
+    let ctx = EfContext.getAbilityContext();
     try {
       //当前窗口的编码
       let winName = 'efLoading' + RandomUtil.randomNumber(2000, 2000000);

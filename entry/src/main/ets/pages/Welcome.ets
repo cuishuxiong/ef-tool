@@ -46,6 +46,7 @@ import { functionalButtonComponentManager } from '@kit.ScenarioFusionKit';
 import { router } from '@kit.ArkUI';
 
 
+import { AppConfig } from '../common/AppConfig';
 class TestDDD {
   threeMonthRate?: string;
   moduleName?: string;
@@ -359,7 +360,7 @@ export struct Welcome {
 
   async testUriUpload() {
     this.showDownBtn = Visibility.Visible;
-    efAxiosParams.baseURL = 'http://192.168.0.103:18088';
+    efAxiosParams.baseURL = AppConfig.BASE_URL;
     let ctx = getContext() as common.UIAbilityContext;
   }
 
