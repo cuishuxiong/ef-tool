@@ -37,7 +37,7 @@ import {
   RandomUtil
 } from '@yunkss/eftool'
 import { FormData } from '@ohos/axios';
-import { EfAVPlayerDemo } from 'ef_audio';
+import { EfAVPlayerDemo } from '@yunkss/ef_audio';
 
 class Message {
   msg: string = '';

@@ -236,7 +236,7 @@ export struct Login {
                 url: 'pages/Home'
               })
             } else {
-              ToastUtil.showToast(JSONObject.toJSONString(dto.error), {
+              ToastUtil.showToast(dto.error ? JSONObject.toJSONString(dto.error) : "登录失败", {
                 alignment: Alignment.Center
               });
             }

@@ -6,12 +6,12 @@
   "author": "",
   "license": "",
   "dependencies": {
-    "@yunkss/eftool": "2.0.2",
+    "@yunkss/eftool": "3.0.0",
+    "@yunkss/ef_audio": "2.0.0",
     "@ohos/lottie": "^2.0.11"
   },
   "devDependencies": {
-    "@ohos/axios": "2.2.2",
-    "ef_audio": "file:../ef_audio"
+    "@ohos/axios": "2.2.2"
   },
   "dynamicDependencies": {}
 }

@@ -1,6 +1,6 @@
 {
   "name": "@yunkss/ef_axios",
-  "version": "1.0.6",
+  "version": "2.0.0",
   "keywords": [
     "eftool",
     "efAxios",
@@ -20,9 +20,9 @@
   "license": "Apache-2.0",
   "homepage": "https://gitee.com/yunkss",
   "dependencies": {
-    "@yunkss/ef_json": "1.0.2",
-    "@yunkss/ef_core": "1.0.3",
-    "@yunkss/ef_crypto": "1.0.1",
+    "@yunkss/ef_json": "2.0.0",
+    "@yunkss/ef_core": "2.0.0",
+    "@yunkss/ef_crypto": "2.0.0",
     "@ohos/axios": "2.2.2",
     "class-transformer": "^0.5.1"
   }

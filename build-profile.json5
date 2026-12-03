@@ -32,7 +32,8 @@
       {
         "name": "default",
         "signingConfig": "eftool",
-        "compatibleSdkVersion": "5.0.0(12)",
+        "compatibleSdkVersion": "5.1.0(18)",
+        "targetSdkVersion": "26.0.0",
         "runtimeOS": "HarmonyOS"
       }
     ],
@@ -89,10 +90,6 @@
     {
       "name": "ef_ui",
       "srcPath": "./ef_ui",
-    },
-    {
-      "name": "ef_crypto_dto",
-      "srcPath": "./ef_crypto_dto",
     },
     {
       "name": "ef_media",

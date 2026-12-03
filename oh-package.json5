@@ -8,6 +8,16 @@
   "license": "",
   "dependencies": {
   },
+  "overrides": {
+    "@yunkss/ef_core": "file:./ef_core",
+    "@yunkss/ef_json": "file:./ef_json",
+    "@yunkss/ef_crypto": "file:./ef_crypto",
+    "@yunkss/ef_axios": "file:./ef_axios",
+    "@yunkss/ef_rcp": "file:./ef_rcp",
+    "@yunkss/ef_ui": "file:./ef_ui",
+    "@yunkss/ef_audio": "file:./ef_audio",
+    "@yunkss/eftool": "file:./eftool"
+  },
   "devDependencies": {
     "@ohos/hypium": "1.0.15",
     "@ohos/hamock": "1.0.0"
