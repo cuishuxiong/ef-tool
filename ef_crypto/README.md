@@ -1,6 +1,6 @@
 # <center>ef_crypto</center>
 
-# <center>V1.0.2(API12)</center>
+# <center>V2.0.0(API18+)</center>
 
 --------------------------------------------------------------------------------
 
@@ -50,6 +50,41 @@
 | X25519Sync | 提供x25519同步方式动态协商密钥等系列方法(基于HarmonyOS API) |
 | SHA1       | 提供SHA1的散列哈希算法                            |
 | SM2Convert | 提供SM2ASN1与C1C3C2/C1C2C3转换类               |
+
+## 🚀2.0.0 新增与变更
+
+> 最低兼容 API 18，使用 API 26 编译和真机验证。本版本和 Java（BouncyCastle）做过互通测试：SM2（C1C3C2）、AES-CBC、AES-GCM、签名验签都能互相加解密/验签。
+
+### ⚠️破坏性改动
+
+- 所有 `verify` 返回 `boolean`：
+
+```ts
+const ok: boolean = await SM2.verify(signStr, data, pubKey);
+```
+
+- 签名修复：1.x 签名时数据被处理了两遍，Java 端验不过。**1.x 生成的旧签名在 2.0 上会验不过**，需要重新签名
+- AES-GCM 密文格式为 `IV(12字节) + 密文 + tag(16字节)`，与 Java `AES/GCM/NoPadding` 一致
+- SM2 `encode(..., isC1C3C2 = true)` 输出带 `04` 前缀，和 Java 一致
+
+### SM2 与 Java 互通
+
+```ts
+// 加密为 C1C3C2（Java 端 new SM2Engine(SM2Engine.Mode.C1C3C2) 可直接解）
+const cipher = await SM2.encode('hello', pubKey, true);
+// 解密 Java 传来的 C1C3C2 密文，带不带 04 前缀都可以
+const plain = await SM2.decode(cipher, priKey, true);
+
+// 格式互转（hex）
+const c1c3c2 = SM2Convert.derHex2C1C3C2Hex(derHex);
+const der = SM2Convert.c1c3c2Hex2DerHex(c1c3c2);
+```
+
+### AES-CBC 与 Java 一致
+
+key/IV 按长度自动识别编码：长度等于字节数按 utf8；长度是 2 倍且是 hex 按 hex；否则按 base64。例如 AES-256 + 16 位字符串 IV 和 Java 的 `AES/CBC/PKCS5Padding` 结果一致。3DES 的 IV 为 8 字节。
+
+完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 

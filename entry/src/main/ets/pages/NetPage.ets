@@ -5,8 +5,7 @@
  */
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { JSONArray, JSONObject } from '@yunkss/eftool';
-import { promptAction } from '@kit.ArkUI';
+import { JSONArray, JSONObject, ToastUtil } from '@yunkss/eftool';
 
 export class Test {
   api_version?: object
@@ -154,12 +153,12 @@ export struct NetPage {
           // })
           hilog.info(0xFF00, "AAA", "xxx:" + this.cloudNodes.length);
         } else {
-          promptAction.showToast({ message: "服务器数据异常!", duration: 2000 })
+          ToastUtil.showToast("服务器数据异常!")
         }
 
       } else {
         //网络或服务器异常
-        promptAction.showToast({ message: "网络或服务器异常!", duration: 2000 })
+        ToastUtil.showToast("网络或服务器异常!")
         hilog.info(0xFF00, "AAA", "error:" + JSON.stringify(err));
         // 取消订阅HTTP响应头事件
         httpRequest.off('headersReceive');

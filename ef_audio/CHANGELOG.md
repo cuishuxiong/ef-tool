@@ -1,5 +1,16 @@
 # Changelog
 
+## [v2.0.0] 2026-12
+
+### ⚠️升级须知
+
+* 最低兼容 API 18（5.1.0(18)），使用 API 26 编译和真机验证；还在 API 12～17 的项目请继续使用 1.x 版本
+* 子包之间改为精确版本依赖（统一 2.0.0），解决和 eftool 之间的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
+
+### 🐞功能优化
+
+* 废弃的 `promptAction` 调用改为 UIContext 调用
+
 ## [v1.1.1] 2025-01
 
 ### 📚调整文档 补充efAVPlay.init 使用说明文档

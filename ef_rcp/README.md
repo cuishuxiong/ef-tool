@@ -1,6 +1,6 @@
 # <center>ef_rcp</center>
 
-# <center>V1.0.12(API12)</center>
+# <center>V2.0.0(API18+)</center>
 
 --------------------------------------------------------------------------------
 
@@ -23,6 +23,113 @@
 | efRcpClientApi | 提供针对于统一post,get,delete,put等请求的灵活封装   |
 | EfRcpError     | efRcp的统一异常处理对象,内置toString方法          |
 | EfRcpResponse  | efRcp的统一响应对象,成功请求的数据为data异常的结果为error |
+
+## 🚀2.0.0 新增与变更
+
+> 最低兼容 API 18，使用 API 26 编译和真机验证。
+
+### ⚠️响应处理（破坏性改动）
+
+- 非 2xx 一律返回 `error`，`error.code` 为 HTTP 状态码；网络异常、超时、取消也放在 `error` 里，不再抛异常
+- 返回值按原样给：`false`/`0`/`null`/数组；204 空响应 `data` 为 `undefined`；`text/*` 返回字符串；其他类型返回 `ArrayBuffer`
+- 响应里新增 `statusCode`、`headers`
+- `downloadFile`/`downloadStream` 去掉了泛型，`data` 为文件保存路径
+
+```ts
+const res = await efRcpClientApi.get<User>({ url: '/user/1' });
+if (res.error) {
+  console.error(`${res.error.code} ${res.error.message}`);
+} else {
+  console.info(`${res.statusCode} ${JSON.stringify(res.headers)} ${res.data?.name}`);
+}
+```
+
+### 拦截器读取单个请求的自定义参数
+
+```ts
+class TagInterceptor implements rcp.Interceptor {
+  async intercept(context: rcp.RequestContext, next: rcp.RequestHandler): Promise<rcp.Response> {
+    const extra = efRcpConfig.getExtra(context.request); // 请求结束后自动清理
+    return next.handle(context);
+  }
+}
+
+efRcp.addCustomInterceptors([new TagInterceptor()]).create();
+
+let param = new efRcpConfig.requestBaseParams();
+param.url = '/api/order';
+let extra: Record<string, Object> = { 'tag': 'order' };
+param.extra = extra;
+await efRcpClientApi.get<Order>(param);
+```
+
+### 单个请求的超时、代理、Loading、进度
+
+```ts
+let param = new efRcpConfig.requestBaseParams();
+param.url = '/api/slow';
+let t = new efRcpConfig.timeout();
+t.transferMs = 60000;
+param.timeout = t;        // 大文件上传等场景单独加长超时
+param.proxy = 'no-proxy'; // 也可以传 rcp.WebProxy
+param.loading = false;    // 单个请求关闭 Loading
+param.loadingTxt = $r('app.string.loading'); // Loading 文案支持多语言
+
+// 全局
+efRcp.setProxy('system').ignoreNullParams().setLoadingContent($r('app.string.loading')).create();
+```
+
+上传/下载可以给每个请求单独设置进度回调，下载还可以自定义保存路径、在收到响应头时拿到文件大小：
+
+```ts
+let d = new efRcpConfig.downloadParams();
+d.url = '/files/big.zip';
+d.fileName = 'big.zip';
+d.filePath = EfContext.getContext().filesDir + '/download/big.zip'; // 可选,完整保存路径(含文件名);不传则保存到 filesDir/fileName
+d.onStart = (totalSize: number) => console.info(`文件大小 ${totalSize}`);
+d.onProgress = (progress: number, total: number, transferred: number) => console.info(`${progress}%`);
+const r = await efRcpClientApi.downloadFile(d); // r.data 为保存路径
+```
+
+下载会带上 token、公共头、证书配置和 Loading；目录已存在时可以重复下载。
+
+### 其他
+
+- 新增 `deleteForm`；`requestBaseParams.params` 会拼到 URL 上，可以和请求体 `query` 同时传
+- `efRcp.ignoreNullParams()` 去掉 JSON 请求体和表单里值为 null 的字段
+- 业务码拦截器支持数字/字符串/布尔类型的 code，以及 `a.b` 路径
+- 日志带 `[请求ID]` 前缀和耗时
+- 重复调用 `builder()`/`create()` 不会重复添加拦截器
+
+### 多实例与子线程（@Concurrent）
+
+`efRcpClientApi` 仍然是默认单例。需要多个 baseURL/配置，或者在子线程里请求时，新建实例：
+
+```ts
+const other = EfRcp.newInstance().setBaseURL('https://other.example.com').create();
+const otherApi = new EfRcpClientApi(other);
+await otherApi.get<boolean>({ url: '/ping' });
+```
+
+子线程的限制：`@Concurrent` 函数所在的文件**只能引入 `@yunkss/ef_rcp`**，不能引入 `@yunkss/eftool` 总包（会把 UI 模块带进子线程导致报错）。子线程里没有 UI，不会显示 Loading：
+
+```ts
+// RcpWorker.ets
+import { EfRcp, EfRcpClientApi } from '@yunkss/ef_rcp';
+
+@Concurrent
+export async function requestInWorker(baseURL: string): Promise<string> {
+  const inst = EfRcp.newInstance().setBaseURL(baseURL).create();
+  const api = new EfRcpClientApi(inst);
+  const res = await api.get<boolean>({ url: '/api/test/bool/true' });
+  return `data=${res.data} status=${res.statusCode}`;
+}
+
+// 页面里
+const result = await taskpool.execute(requestInWorker, 'https://example.com') as string;
+```
+
+完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 

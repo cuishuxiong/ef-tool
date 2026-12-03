@@ -1,6 +1,6 @@
 # <center>ef_audio</center>
 
-# <center>V1.1.1(API12)</center>
+# <center>V2.0.0(API18+)</center>
 
 --------------------------------------------------------------------------------
 
@@ -20,6 +20,16 @@
 | ------------- | -------------------------------------- |
 | EfAVPlayer    | 提供eftool封装AVPlayer的常规使用功能   |
 | EfAudioPlayer | 基于AVPlayer封装的极简的音乐播放器组件 |
+
+## 🚀2.0.0 新增与变更
+
+> 最低兼容 API 18，使用 API 26 编译和真机验证。
+
+- 废弃的 `promptAction` 改为 UIContext 调用
+- `EfAVPlayer.init` 是异步方法，请 `await` 之后再设置 url 和播放
+- 出现 `Unknown resource name` 时，请确认包写在 `dependencies` 而不是 `devDependencies`
+
+完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 

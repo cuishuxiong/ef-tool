@@ -1,6 +1,6 @@
 # <center>ef_core</center>
 
-# <center>V1.0.3(API12)</center>
+# <center>V2.0.0(API18+)</center>
 
 --------------------------------------------------------------------------------
 
@@ -40,6 +40,48 @@
 | RandomUtil    | 提供随机数的系列方法         |
 | RegUtil       | 提供对于常用正则表达式的方法     |
 | StrUtil       | 提供对于字符串的操作方法       |
+
+## 🚀2.0.0 新增与变更
+
+> 最低兼容 API 18，使用 API 26 编译和真机验证。API 12～17 请继续使用 1.x。
+
+### EfContext（必须初始化）
+
+API 18 起全局 `getContext()` 已废弃，eftool 各模块统一通过 `EfContext` 获取 Context / UIContext：
+
+```ts
+import { EfContext } from '@yunkss/ef_core';
+
+export default class EntryAbility extends UIAbility {
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    EfContext.init(this.context);
+  }
+
+  onWindowStageCreate(windowStage: window.WindowStage): void {
+    windowStage.loadContent('pages/Index', () => {
+      EfContext.initByWindowStage(windowStage);
+    });
+  }
+}
+
+// 任意位置使用
+const ctx = EfContext.getContext();          // common.Context
+const ability = EfContext.getAbilityContext(); // common.UIAbilityContext
+const ui = EfContext.getUIContext();          // UIContext
+EfContext.isReady();                          // 是否已初始化
+```
+
+### Logger 重写
+
+- 所有级别（debug/info/warn/error/fatal）都按 1000 字符分段打印，每段带 `[L编号 i/n]`，方便在 hilog 里拼接
+- `Logger.init(prefix, ctx?, domain?)`，ctx 可以不传；`Logger.setMaxSize(n)` 修改分段长度
+- 修复 1.x 的 `info()` 不输出、未调用 `init` 时 domain 为空的问题
+
+### DateUtil.isDate
+
+8 位数字只有能组成合法的 yyyyMMdd（1900～2099）时才算日期，避免 `20241356` 之类的数字被当成日期。
+
+完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 

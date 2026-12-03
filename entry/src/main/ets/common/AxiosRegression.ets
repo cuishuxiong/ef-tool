@@ -2,7 +2,8 @@
  * ef_axios 回归用例(IBVT5M/IBF46L loading计数、错误码)。结果输出到 hilog(tag: EFVERIFY)
  * loading 窗口是否残留需在命令行用 devecocli ui window list 确认
  */
-import { efAxiosParams, efClientApi, EfAxiosError } from '@yunkss/eftool';
+import { efAxios, efAxiosParams, efClientApi, EfAxiosError } from '@yunkss/eftool';
+import { AxiosError, AxiosResponse } from '@ohos/axios';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 export class AxiosRegression {
@@ -66,6 +67,29 @@ export class AxiosRegression {
     // 之后的请求 loading 仍能正常显示和关闭
     const after = await efClientApi.get<Object>({ url: '/api/test/slow/300' });
     AxiosRegression.check('异常后再次请求', !(after instanceof EfAxiosError), AxiosRegression.desc(after));
+
+    // IJNBPX: README 中的自定义响应拦截器示例
+    let saw401 = false;
+    const interceptorId = efAxios.interceptors.response.use((response: AxiosResponse) => {
+      const body = response.data as Record<string, Object>;
+      if (body && typeof body === 'object' && body['code'] !== undefined && body['code'] !== 200) {
+        return Promise.reject(new Error(String(body['msg'] ?? '业务处理失败')));
+      }
+      return response;
+    }, (error: AxiosError) => {
+      if (error.response?.status === 401) {
+        saw401 = true;
+      }
+      return Promise.reject(error);
+    });
+    const biz = await efClientApi.get<Object>({ url: '/api/test/bizcode/500' });
+    const r401 = await efClientApi.get<Object>({ url: '/api/test/status/401' });
+    const normal = await efClientApi.get<Object>({ url: '/api/test/slow/10' });
+    efAxios.interceptors.response.eject(interceptorId);
+    AxiosRegression.check('自定义响应拦截器(IJNBPX)',
+      biz instanceof EfAxiosError && biz.message === '业务异常(mock)' && r401 instanceof EfAxiosError &&
+        r401.code === 401 && saw401 && !(normal instanceof EfAxiosError),
+      `${AxiosRegression.desc(biz)} | ${AxiosRegression.desc(r401)} saw401=${saw401} | ${AxiosRegression.desc(normal)}`);
 
     const summary = `axios回归 ${AxiosRegression.lines.length - AxiosRegression.failed}/${AxiosRegression.lines.length} 通过`;
     hilog.info(0x0000, 'EFVERIFY', '%{public}s', summary);

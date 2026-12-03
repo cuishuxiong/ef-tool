@@ -1,6 +1,6 @@
 # <center>ef_axios</center>
 
-# <center>V1.0.6(API12)</center>
+# <center>V2.0.0(API18+)</center>
 
 --------------------------------------------------------------------------------
 
@@ -25,6 +25,87 @@
 | efClientApi   | 提供针对于统一post,get,delete,put等请求封装 |
 | EfAxiosError  | 提供针对于统一异常的封装                    |
 | EfAxiosConst  | 提供针对于统一loading的文本内容常量封装         |
+
+## 🚀2.0.0 新增与变更
+
+> 最低兼容 API 18，使用 API 26 编译和真机验证。
+
+### ⚠️错误码（破坏性改动）
+
+请求失败时返回 `EfAxiosError`：
+
+- 有响应时 `code` 为 HTTP 状态码，`data` 为服务端返回的响应体
+- 没有响应时 `code` 为系统网络错误码，例如 `2300007`（无法连接服务器）、`2300028`（超时）
+- `axiosCode` 为 axios 原始的字符串错误码（如 `ERR_BAD_RESPONSE`）
+
+```ts
+const res = await efClientApi.get<User>({ url: '/user/1' });
+if (res instanceof EfAxiosError) {
+  console.error(`${res.code} ${res.message} ${JSON.stringify(res.data)}`);
+} else {
+  console.info(res.name);
+}
+```
+
+### 动态公共请求头
+
+```ts
+// 每次请求时调用,适合 token 会刷新的场景
+efAxiosParams.headersProvider = () => {
+  let headers: Record<string, Object> = { 'Authorization': `Bearer ${TokenStore.get()}` };
+  return headers;
+};
+
+// 单个接口关闭公共头(比如登录接口)
+await efClientApi.post<LoginDTO, LoginResult>({ url: '/login', query: dto, ignoreCommonHeaders: true });
+```
+
+公共头和请求头同名时以**请求头**为准（1.x 是公共头覆盖请求头）。
+
+### 业务 code 统一预处理
+
+`responseHandler` 在响应解密之后执行，返回值会替换 `data`，返回 `undefined` 则保持原样：
+
+```ts
+efAxiosParams.responseHandler = (data: Object) => {
+  const body = data as Record<string, Object>;
+  if (body['code'] === 401) {
+    ToastUtil.showToast('登录已过期');
+  }
+  return body['data']; // 直接把 data 字段交给调用方
+};
+```
+
+### 自定义响应拦截器
+
+`efAxios` 就是 axios 实例，可以直接追加自己的拦截器。自己加的拦截器在内置拦截器（解密、Loading、日志）**之后**执行：
+
+```ts
+import { efAxios } from '@yunkss/ef_axios';
+import { AxiosError, AxiosResponse } from '@ohos/axios';
+
+efAxios.interceptors.response.use((response: AxiosResponse) => {
+  const body = response.data as Record<string, Object>;
+  if (body && body['code'] !== undefined && body['code'] !== 200) {
+    // 业务失败,按错误处理,调用方会拿到 EfAxiosError
+    return Promise.reject(new Error(String(body['msg'] ?? '业务处理失败')));
+  }
+  return response;
+}, (error: AxiosError) => {
+  if (error.response?.status === 401) {
+    // 统一跳转登录页等
+  }
+  return Promise.reject(error);
+});
+```
+
+### 其他
+
+- 并发请求时 Loading 计数不会再变成负数，每个请求只关闭自己打开的 Loading
+- Loading 文案 `efAxiosParams.loadingTxt` / 单个请求的 `loadingTxt` 支持 `$r()` 多语言
+- 下载时目录已存在不再报错；平板上 Loading 限宽居中
+
+完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 

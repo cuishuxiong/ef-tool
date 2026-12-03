@@ -1,6 +1,6 @@
 # <center>ef_ui</center>
 
-# <center>V1.0.0(API12)</center>
+# <center>V2.0.0(API18+)</center>
 
 --------------------------------------------------------------------------------
 
@@ -40,6 +40,52 @@
 | WinLoadingUtil   | 窗口方式全局加载工具类      |
 | Cascade          | 提供省市区级联选择组件      |
 | SelectUtil       | 提供选择弹出工具类        |
+
+## 🚀2.0.0 新增与变更
+
+> 最低兼容 API 18，使用 API 26 编译和真机验证。需要先在 UIAbility 中初始化 `EfContext`（见 ef_core 文档）。
+
+### Toast 样式
+
+```ts
+ToastUtil.showToast('自定义样式', {
+  backgroundColor: '#E6000000', // 设置背景色时自动关闭模糊
+  textColor: Color.White,
+  offset: { dx: 0, dy: -40 },
+  shadow: ShadowStyle.OUTER_DEFAULT_SM
+});
+```
+
+### Dialog 圆角、宽度、背景色
+
+```ts
+DialogUtil.showAlertDialog({
+  title: '提示',
+  msg: '圆角 Alert',
+  cornerRadius: 8,
+  width: 320,
+  backgroundColor: '#FFF3E0'
+});
+```
+
+系统的 `showDialog` 本身不支持圆角，需要圆角请用 `showAlertDialog`；`showDialog` 支持 `backgroundColor`、`shadow`。
+
+### 状态栏
+
+```ts
+await new ImmersionUtil().setStatusBar({ backgroundColor: '#FF5722', contentColor: '#FFFFFF', visible: true });
+const avoid = new ImmersionUtil().getAvoidHeight(); // { statusBar, navigationIndicator }，单位 px
+```
+
+### 其他
+
+- Loading 文案支持 `ResourceStr`，可以传 `$r()` 做多语言
+- 级联选择器支持只有两级的地区（如“台湾省/新北市”）；弹出层改为 `bindSheet`
+- LoadingUtil 不再打开两次；平板上子窗口 Alert/Loading 限宽居中
+- `ExceptionUtil` 新增 `onClickCallBack`。API 26 上系统 `ExceptionPrompt` 点左侧文字不会触发 `onActionTextClick`（系统组件行为），请用 `onClickCallBack`
+- 出现 `Unknown resource name` 时，请确认包写在 `dependencies` 而不是 `devDependencies`
+
+完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 

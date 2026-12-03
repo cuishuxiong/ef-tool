@@ -14,14 +14,12 @@ import {
   JSONObject,
   KvUtil,
   Logger,
-  ToastUtil
+  ToastUtil,
+  EfContext
 } from '@yunkss/eftool'
-import { router } from '@kit.ArkUI';
 import { buffer, JSON, util } from '@kit.ArkTS';
 import lottie from '@ohos/lottie';
 import { rcp } from '@kit.RemoteCommunicationKit';
-
-
 import { AppConfig } from '../common/AppConfig';
 class User {
   account?: string;
@@ -76,7 +74,7 @@ export struct Login {
     //   .buffer));
 
     //beta5写法
-    this.lottieStr = resStr.decodeToString(getContext(this).resourceManager.getRawFileContentSync('csx.json'));
+    this.lottieStr = resStr.decodeToString(EfContext.getContext().resourceManager.getRawFileContentSync('csx.json'));
 
     efRcp
       .setBaseURL(AppConfig.BASE_URL)
@@ -129,7 +127,7 @@ export struct Login {
     kvUtil.get("Authorization", '').then(token => {
       if (token) {
         //跳转
-        router.pushUrl({
+        this.getUIContext().getRouter().pushUrl({
           url: 'pages/Home'
         })
       }
@@ -233,7 +231,7 @@ export struct Login {
               let kvUtil = GlobalContext.getContext().getT<KvUtil>("kvUtil");
               await kvUtil.put(efRcpConfig.token.tokenName, efRcpConfig.token.tokenValue);
               //跳转
-              router.pushUrl({
+              this.getUIContext().getRouter().pushUrl({
                 url: 'pages/Home'
               })
             } else {

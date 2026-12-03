@@ -1,5 +1,31 @@
 # Changelog
 
+## [v3.0.0] 2026-12
+
+### ⚠️升级须知
+
+* 最低兼容 API 18（5.1.0(18)），使用 API 26 编译和真机验证；API 12～17 的项目请继续使用 2.0.x
+* **需要在 UIAbility 中初始化 `EfContext`**，详见 README 的“3.0 升级说明”
+* 子包统一升级到 2.0.0 并使用精确版本依赖，解决依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)[issuesID3SHN](https://gitee.com/yunkss/ef-tool/issues/ID3SHN)[issuesIBC59A](https://gitee.com/yunkss/ef-tool/issues/IBC59A)
+* `ef_crypto_dto` 不再维护
+
+### 🐣子包升级
+
+* ef_core 2.0.0：新增 EfContext；Logger 重写，长日志分段打印
+* ef_json 2.0.0：数字字符串不再被当成日期；字段按插入顺序输出；`parseObject` 支持返回类实例
+* ef_crypto 2.0.0：SM2 C1C3C2、AES-CBC/GCM、签名和 Java/BouncyCastle 互通；`verify` 返回 boolean
+* ef_rcp 2.0.0：响应处理重写（非 2xx 即 error、暴露 statusCode/headers）；多实例和子线程请求；单请求进度、超时、代理、extra 透传
+* ef_axios 2.0.0：错误码修正；动态公共头；响应统一预处理；Loading 计数修复
+* ef_ui 2.0.0：Toast/Dialog 样式扩展；状态栏设置；平板适配
+* ef_audio 2.0.0：废弃接口替换
+
+### 🐞eftool 自身
+
+* 废弃接口替换：`getContext` → `EfContext`；`ImageUtil` 的 `PhotoViewPicker.save` → `DocumentViewPicker.save`、`packing` → `packToData`；`decodeWithStream` → `decodeToString`
+* 示例工程整理：Home 改为演示入口列表，修复登录后黑屏、efUI/efAxios/efCrypto 页面空白[issuesIDAXD7](https://gitee.com/yunkss/ef-tool/issues/IDAXD7)
+
+各子包详细改动见对应模块的 CHANGELOG.md。
+
 ## [v2.0.3] 2024-11
 
 ### 🐞功能优化

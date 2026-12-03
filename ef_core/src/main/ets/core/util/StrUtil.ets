@@ -24,7 +24,6 @@ import { ArrayUtil } from './ArrayUtil';
 import { Base64Util } from './Base64Util';
 import { CharUtil } from './CharUtil'
 import { util } from '@kit.ArkTS';
-import { it } from '@ohos/hypium';
 
 export class StrUtil {
   /**

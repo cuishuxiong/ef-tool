@@ -1,6 +1,6 @@
 # <center>ef_json</center>
 
-# <center>V1.0.3(API12)</center>
+# <center>V2.0.0(API18+)</center>
 
 --------------------------------------------------------------------------------
 
@@ -23,6 +23,32 @@
 | JSONObject    | 提供类Java的JSON对象的系列方法以及相互转换 |
 | JSONUtil      | 提供JSON转换一系列判断方法           |
 | JSONValue     | 提供eftool中的JSON相关对象的类型定义   |
+
+## 🚀2.0.0 新增与变更
+
+> 最低兼容 API 18，使用 API 26 编译和真机验证。
+
+- 数字字符串不再被当成日期（只认带分隔符的日期字符串）；`parseObject` 不再把 `"123"`、`"true"` 转成数字或布尔值
+- `JSONObject` 按字段插入顺序输出
+- 字符串里带换行、带缩进格式的 JSON 都能正常解析
+- 需要拿到真正的类实例（可以调用类的方法）时，传入 `cls` 参数：
+
+```ts
+class User {
+  name: string = '';
+  getName(): string {
+    return this.name;
+  }
+}
+
+const user = JSONUtil.parseObject<User>('{"name":"csx"}', undefined, User);
+user.getName(); // csx
+
+const users = JSONUtil.parseArray<User>('[{"name":"a"},{"name":"b"}]', undefined, User);
+const obj = JSONObject.parseObject<User>('{"name":"csx"}', true, User);
+```
+
+完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 

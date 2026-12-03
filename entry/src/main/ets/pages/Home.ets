@@ -4,6 +4,13 @@ import { KvPage } from './KvPage';
 import { RcpPage } from './RcpPage';
 import { Welcome } from './Welcome';
 
+interface DemoEntry {
+  title: string;
+  desc: string;
+  icon: Resource;
+  page: string;
+}
+
 @Entry
 @Component
 struct Home {
@@ -16,48 +23,28 @@ struct Home {
   /**
    * 底部导航
    */
-  private toolBar: ToolbarItem[] = [
-    {
-      value: 'efRcp',
-      icon: $r("app.media.close"),
-      action: () => {
-        this.pageName = 'RcpPage';
-        this.pageStack.pushPath({ name: this.pageName })
-      }
-    },
-    {
-      value: 'efUI',
-      icon: $r("app.media.ok"),
-      action: () => {
-        this.pageName = 'IndexPage';
-        this.pageStack.pushPath({ name: this.pageName })
-      }
-    },
-    {
-      value: 'efAxios',
-      icon: $r("app.media.notice"),
-      action: () => {
-        this.pageName = 'WelcomePage';
-        this.pageStack.pushPath({ name: this.pageName })
-      }
-    },
-    {
-      value: 'efCrypto',
-      icon: $r("app.media.dian"),
-      action: () => {
-        this.pageName = 'CryptoPage';
-        this.pageStack.pushPath({ name: this.pageName })
-      }
-    },
-    {
-      value: 'other',
-      icon: $r("app.media.tips"),
-      action: () => {
-        this.pageName = 'KvPage';
-        this.pageStack.pushPath({ name: this.pageName })
-      }
-    }
+  private demos: DemoEntry[] = [
+    { title: 'efRcp', desc: 'rcp 请求、上传下载、拦截器', icon: $r('app.media.close'), page: 'RcpPage' },
+    { title: 'efUI', desc: 'Toast/Dialog/Loading/级联等 UI 组件', icon: $r('app.media.ok'), page: 'IndexPage' },
+    { title: 'efAxios', desc: 'axios 请求、动态公共头、拦截器', icon: $r('app.media.notice'), page: 'WelcomePage' },
+    { title: 'efCrypto', desc: 'AES/SM2/SM4/RSA 等加解密', icon: $r('app.media.dian'), page: 'CryptoPage' },
+    { title: 'other', desc: 'KV 存储等其它工具', icon: $r('app.media.tips'), page: 'KvPage' },
   ];
+  private toolBar: ToolbarItem[] = this.demos.map((item: DemoEntry): ToolbarItem => {
+    return {
+      value: item.title,
+      icon: item.icon,
+      action: () => this.open(item.page)
+    };
+  });
+
+  /**
+   * 打开演示页,已在栈中则移到栈顶,避免重复压栈
+   */
+  private open(page: string): void {
+    this.pageName = page;
+    this.pageStack.pushPath({ name: page }, { launchMode: LaunchMode.MOVE_TO_TOP_SINGLETON });
+  }
 
   /**
    * 构建页面
@@ -66,25 +53,42 @@ struct Home {
   PageMap(name: string) {
     if (name === "RcpPage") {
       RcpPage()
-    }
-    if (name === "KvPage") {
+    } else if (name === "KvPage") {
       KvPage()
-    }
-    if (name === "CryptoPage") {
+    } else if (name === "CryptoPage") {
       Crypto()
-    }
-    if (name === "WelcomePage") {
+    } else if (name === "WelcomePage") {
       Welcome()
-    }
-    if (name === "IndexPage") {
+    } else if (name === "IndexPage") {
       Index()
     }
   }
 
   build() {
     Navigation(this.pageStack) {
-      Index()
+      List({ space: 12 }) {
+        ForEach(this.demos, (item: DemoEntry) => {
+          ListItem() {
+            Row({ space: 12 }) {
+              Image(item.icon).width(28).height(28)
+              Column({ space: 4 }) {
+                Text(item.title).fontSize(16).fontWeight(FontWeight.Medium)
+                Text(item.desc).fontSize(13).fontColor('#888888')
+              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+            }
+            .width('100%')
+            .padding(16)
+            .borderRadius(12)
+            .backgroundColor('#F5F6F8')
+            .onClick(() => this.open(item.page))
+          }
+        }, (item: DemoEntry) => item.page)
+      }
+      .padding({ left: 16, right: 16, top: 8 })
+      .width('100%')
+      .height('100%')
     }
+    .title('eftool 3.0 演示')
     .mode(NavigationMode.Stack)
     .navDestination(this.PageMap)
     .toolbarConfiguration(this.toolBar);

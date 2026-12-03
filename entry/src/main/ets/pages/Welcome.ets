@@ -37,15 +37,13 @@ import {
   ToastUtil,
   WinDialogUtil,
   WinLoadingUtil,
+  EfContext,
 } from '@yunkss/eftool'
 import { ArrayList, buffer, util } from '@kit.ArkTS';
 import { common } from '@kit.AbilityKit';
 import fs from '@ohos.file.fs';
 import fileUri from "@ohos.file.fileuri";
 import { functionalButtonComponentManager } from '@kit.ScenarioFusionKit';
-import { router } from '@kit.ArkUI';
-
-
 import { AppConfig } from '../common/AppConfig';
 class TestDDD {
   threeMonthRate?: string;
@@ -361,11 +359,11 @@ export struct Welcome {
   async testUriUpload() {
     this.showDownBtn = Visibility.Visible;
     efAxiosParams.baseURL = AppConfig.BASE_URL;
-    let ctx = getContext() as common.UIAbilityContext;
+    let ctx = EfContext.getAbilityContext();
   }
 
   async commonUpload() {
-    let ctx = getContext() as common.UIAbilityContext;
+    let ctx = EfContext.getAbilityContext();
     let imageArray = await ctx.resourceManager.getMediaContent($r('app.media.icon').id);
     let imageResource = imageArray.buffer as ArrayBuffer;
     // await this.testUpload(imageResource);
@@ -525,7 +523,7 @@ export struct Welcome {
       title: '测试第二个弹框',
       content: '第二个弹框内容',
       okCallBack: () => {
-        router.back({ url: 'pages/Index' })
+        this.getUIContext().getRouter().back({ url: 'pages/Index' })
       },
       cancelCallBack: () => {
         this.testJSONArray()
@@ -651,16 +649,16 @@ export struct Welcome {
   }
 
   async save2photo() {
-    let array = getContext().resourceManager.getMediaContentSync($r("app.media.icon").id);
+    let array = EfContext.getContext().resourceManager.getMediaContentSync($r("app.media.icon").id);
     let res = await ImageUtil.pickerSave(buffer.from(array).buffer);
     this.msg = res.getDataRow();
   }
 
   async resFileCanPreview() {
     //转换成数组
-    let array = getContext().resourceManager.getMediaContentSync($r("app.media.icon").id);
+    let array = EfContext.getContext().resourceManager.getMediaContentSync($r("app.media.icon").id);
     //获取沙箱路径
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = EfContext.getAbilityContext();
     let filesDir = context.filesDir;
     //组装存储临时路径
     let finalPath = filesDir + "/preview.png";
@@ -703,7 +701,7 @@ export struct Welcome {
   }
 
   async recording() {
-    let path = getContext().cacheDir;
+    let path = EfContext.getContext().cacheDir;
     let filePath = path + '/csx.wav';
     let file: fs.File = fs.openSync(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
     let bufferSize: number = 0;
@@ -735,7 +733,7 @@ export struct Welcome {
         Column() {
           Text(this.msg).fontColor('#ff4400')
           Button('跳转页面').margin({ top: 20, bottom: 20 }).onClick(() => {
-            router.pushUrl({ url: 'pages/Three' })
+            this.getUIContext().getRouter().pushUrl({ url: 'pages/Three' })
           })
           ButtonUtil({
             btnOptions: this.btnOptions
@@ -754,7 +752,7 @@ export struct Welcome {
             .onClick(async (event: ClickEvent, result: SaveButtonOnClickResult) => {
               if (result == SaveButtonOnClickResult.SUCCESS) {
                 try {
-                  let array = getContext().resourceManager.getMediaContentSync($r("app.media.icon").id);
+                  let array = EfContext.getContext().resourceManager.getMediaContentSync($r("app.media.icon").id);
                   let result = await ImageUtil.pickerSaveGallery(buffer.from(array).buffer);
                   if (result) {
                     ToastUtil.showToast(result.getDataRow());
