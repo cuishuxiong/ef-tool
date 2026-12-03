@@ -21,7 +21,6 @@ import { efRcpConfig } from './efRcpConfig';
 import { EfRcpError } from './EfRcpError';
 
 
-import { EfContext } from '@yunkss/ef_core';
 /**
  * @Author csx
  * @DateTime 2024/7/24 00:02
@@ -36,38 +35,63 @@ export class RcpLogInterceptor implements rcp.Interceptor {
    * @returns
    */
   async intercept(context: rcp.RequestContext, next: rcp.RequestHandler): Promise<rcp.Response> {
-    Logger.init('efRcp', EfContext.getContext(), 0xFF00);
+    if (!efRcpConfig.logger.enable) {
+      return next.handle(context);
+    }
+    Logger.init('efRcp');
+    //3.0: 每条日志带请求ID前缀,并发请求时可以区分(IB4D7L)
+    const tag = `[${context.request.id}]`;
+    const start = Date.now();
+    Logger.debug(tag, "--------请求信息---------");
+    Logger.debug(tag, "--------请求URL:", context.request.url.href);
+    Logger.debug(tag, "--------请求方式:", context.request.method);
+    if (context.request.headers) {
+      Logger.debug(tag, "--------请求  头:", JSON.stringify(context.request.headers));
+    }
+    if (context.request.cookies) {
+      Logger.debug(tag, "--------请求cookie:", JSON.stringify(context.request.cookies));
+    }
+    if (context.request.content) {
+      Logger.debug(tag, "--------请求入参:", RcpLogInterceptor.describeContent(context.request.content));
+    }
     try {
-      if (efRcpConfig.logger.enable) {
-        Logger.debug("--------请求信息---------", "");
-        Logger.debug("--------请求URL:", (context.request.url.href));
-        Logger.debug("--------请求方式:", context.request.method);
-        if (context.request.headers) {
-          Logger.debug("--------请求  头:", JSONObject.toJSONString(context.request.headers as object));
-        }
-        if (context.request.cookies) {
-          Logger.debug("--------请求cookie:", JSONObject.toJSONString(context.request.cookies as object));
-        }
-        if (context.request.content) {
-          Logger.debug("--------请求入参:", context.request.content.toString() as string);
-        }
-      }
-      //获取响应结果
       const response = await next.handle(context);
-      if (efRcpConfig.logger.enable) {
-        //是否开启打印日志
-        Logger.debug("--------响应信息---------", "");
-        Logger.debug("--------响应状态:", response.statusCode + "");
-        if (RcpResponseUtil.isTextResponse(response)) {
-          Logger.debug("--------响应内容:", RcpResponseUtil.getText(response));
-        } else {
-          Logger.debug("--------响应内容:", `<${RcpResponseUtil.getHeader(response.headers, 'content-type')} ${response.body?.byteLength ?? 0}B>`);
-        }
+      Logger.debug(tag, "--------响应信息---------");
+      Logger.debug(tag, "--------响应状态:", `${response.statusCode} 耗时${Date.now() - start}ms`);
+      if (RcpResponseUtil.isTextResponse(response)) {
+        Logger.debug(tag, "--------响应内容:", RcpResponseUtil.getText(response));
+      } else {
+        Logger.debug(tag, "--------响应内容:",
+          `<${RcpResponseUtil.getHeader(response.headers, 'content-type')} ${response.body?.byteLength ?? 0}B>`);
       }
       return response;
     } catch (error) {
-      //抛出
+      Logger.error(tag, "--------请求异常:", `耗时${Date.now() - start}ms `, JSON.stringify(error));
       return Promise.reject(error);
+    }
+  }
+
+  /**
+   * 3.0: 请求体按类型打印,表单/对象不再输出 [object Object](IB0OVL)
+   */
+  private static describeContent(content: rcp.RequestContent): string {
+    if (typeof content === 'string') {
+      return content;
+    }
+    if (content instanceof ArrayBuffer) {
+      return `<ArrayBuffer ${content.byteLength}B>`;
+    }
+    if (content instanceof rcp.Form) {
+      return 'Form ' + JSON.stringify(content.fields);
+    }
+    if (content instanceof rcp.MultipartForm) {
+      const names = Object.keys(content.fields);
+      return 'MultipartForm fields=' + JSON.stringify(names);
+    }
+    try {
+      return JSON.stringify(content) ?? String(content);
+    } catch (e) {
+      return String(content);
     }
   }
 }

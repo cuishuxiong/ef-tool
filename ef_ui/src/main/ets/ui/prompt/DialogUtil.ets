@@ -90,7 +90,11 @@ export class DialogUtil {
       maskRect: options.maskRect,
       isModal: options.isModal,
       offset: options.offset,
-      buttons: dialogBtn
+      buttons: dialogBtn,
+      //3.0新增(IATV7Y)。注意: 系统的 showDialog 不支持圆角,需要圆角请使用 showAlertDialog
+      backgroundColor: options.backgroundColor,
+      backgroundBlurStyle: options.backgroundColor !== undefined ? BlurStyle.NONE : undefined,
+      shadow: options.shadow
     });
     //处理结果
     dialogResult.then((data) => {
@@ -241,7 +245,12 @@ export class DialogUtil {
         defaultFocus: !secondBtn.defaultFocus ? false : secondBtn.defaultFocus,
         style: !secondBtn.style ? DialogButtonStyle.DEFAULT : secondBtn.style
       },
-      gridCount: options.gridCount
+      gridCount: options.gridCount,
+      //3.0新增(IATV7Y)
+      cornerRadius: options.cornerRadius,
+      width: options.width,
+      backgroundColor: options.backgroundColor,
+      backgroundBlurStyle: options.backgroundColor !== undefined ? BlurStyle.NONE : undefined
     })
   }
 }
@@ -259,7 +268,15 @@ class DialogOptions {
   isModal?: boolean;
   offset?: Offset;
   okCallBack?: () => void;
-  cancelCallBack?: () => void
+  cancelCallBack?: () => void;
+  /**
+   * 背景色(3.0新增)
+   */
+  backgroundColor?: ResourceColor;
+  /**
+   * 阴影(3.0新增)
+   */
+  shadow?: ShadowOptions | ShadowStyle;
 }
 
 /**
@@ -275,6 +292,18 @@ class AlertOption {
   gridCount?: number;
   offset?: Offset;
   maskRect?: Rectangle;
+  /**
+   * 圆角(3.0新增,IATV7Y),如 16 或 { topLeft: 16, topRight: 16, bottomLeft: 0, bottomRight: 0 }
+   */
+  cornerRadius?: Dimension | BorderRadiuses;
+  /**
+   * 弹窗宽度(3.0新增)
+   */
+  width?: Dimension;
+  /**
+   * 背景色(3.0新增)
+   */
+  backgroundColor?: ResourceColor;
 }
 
 /**

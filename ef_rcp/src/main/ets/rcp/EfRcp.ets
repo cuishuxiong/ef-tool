@@ -30,7 +30,7 @@ import { EfCodeInterceptor } from './EfCodeInterceptor';
  * @TODO 本类单例思路来源于Java懒汉模式,链式调用思路来源于jdk8 lambda表达式
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_rcp
  */
-class EfRcp {
+export class EfRcp {
   /**
    * 全局session配置-默认设置
    */
@@ -86,6 +86,17 @@ class EfRcp {
    * 创建单例
    * @returns
    */
+  /**
+   * 创建一个新的独立实例(3.0新增,IB0IZJ、ICG58C)
+   * 适用于需要连接多个服务、不同配置的场景,以及在 @Concurrent/Worker 等子线程中使用(子线程拿不到主线程的单例):
+   *   const myRcp = EfRcp.newInstance().setBaseURL('https://a.com').create();
+   *   const api = new EfRcpClientApi(myRcp);
+   * 子线程中没有UI上下文,会自动跳过 Loading
+   */
+  public static newInstance(): EfRcp {
+    return new EfRcp();
+  }
+
   public static getInstance(): EfRcp {
     if (!EfRcp.efRcpInstance) {
       EfRcp.efRcpInstance = new EfRcp();
@@ -366,7 +377,7 @@ class EfRcp {
    * @param content
    * @returns
    */
-  setLoadingContent(content: string): EfRcp {
+  setLoadingContent(content: ResourceStr): EfRcp {
     efRcpConfig.loading.content = content;
     return this;
   }
@@ -415,6 +426,27 @@ class EfRcp {
    * @param baseURL 请求路径前缀
    * @returns
    */
+  /**
+   * 设置全局代理(3.0新增,IBNDI0)
+   * @param proxy 'system' 跟随系统 | 'no-proxy' 不使用代理 | rcp.WebProxy 自定义代理
+   */
+  setProxy(proxy: rcp.ProxyConfiguration): EfRcp {
+    if (!this.cfg.requestConfiguration) {
+      this.cfg.requestConfiguration = {};
+    }
+    this.cfg.requestConfiguration.proxy = proxy;
+    return this;
+  }
+
+  /**
+   * 自动忽略请求参数中值为 null/undefined 的字段(3.0新增,ID4AVC)
+   * 对 URL 参数、JSON 请求体、普通表单生效
+   */
+  ignoreNullParams(enable: boolean = true): EfRcp {
+    efRcpConfig.ignoreNull = enable;
+    return this;
+  }
+
   setBaseURL(baseURL: string): EfRcp {
     //【注】在beta5之前版本中，给config设置baseAddress不生效，无法跟url拼接，故采用了efRcpConfig.baseURL设置
     // 在beta5版本中生效了 故优化为正确方式

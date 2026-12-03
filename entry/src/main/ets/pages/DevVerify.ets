@@ -3,7 +3,7 @@
  * 启动方式: hdc shell aa start -a EntryAbility -b com.yunkss.csx.tool --ps page pages/DevVerify
  */
 import {
-  ToastUtil, DialogUtil, WinDialogUtil, WinLoadingUtil, efRcp, efRcpClientApi, EfContext, LoadingUtil, ExceptionUtil,
+  ToastUtil, DialogUtil, ImmersionUtil, WinDialogUtil, WinLoadingUtil, efRcp, efRcpClientApi, EfContext, LoadingUtil, ExceptionUtil,
   Cascade
 } from '@yunkss/eftool';
 import { AppConfig } from '../common/AppConfig';
@@ -11,6 +11,7 @@ import { RcpRegression } from '../common/RcpRegression';
 import { CryptoRegression } from '../common/CryptoRegression';
 import { JsonRegression } from '../common/JsonRegression';
 import { AxiosRegression } from '../common/AxiosRegression';
+import { P3Regression } from '../common/P3Regression';
 
 @Entry
 @Component
@@ -32,6 +33,25 @@ struct DevVerify {
       Column({ space: 12 }) {
         Text('eftool 3.0 自测').fontSize(22).fontWeight(FontWeight.Bold)
         Text(this.result).fontSize(14).id('result')
+        Button('Toast样式').onClick(() => {
+          ToastUtil.showToast('自定义样式Toast', {
+            backgroundColor: '#E6FF5722', textColor: Color.White, alignment: Alignment.Top, duration: 3000
+          });
+        })
+        Button('Alert圆角').onClick(() => {
+          DialogUtil.showAlertDialog({
+            title: '圆角AlertDialog', msg: 'cornerRadius 8 + 背景色', cornerRadius: 8, backgroundColor: '#FFF3E0',
+            alignment: DialogAlignment.Center
+          });
+        })
+        Button('状态栏').onClick(async () => {
+          try {
+            await new ImmersionUtil().setStatusBar({ backgroundColor: '#FF5722', contentColor: '#FFFFFF' });
+            this.result = '状态栏已设置';
+          } catch (e) {
+            this.result = '状态栏设置失败 ' + JSON.stringify(e);
+          }
+        })
         Button('组件Loading').onClick(() => {
           this.showLoad = true;
           setTimeout(() => {
@@ -75,8 +95,19 @@ struct DevVerify {
           });
         })
         Button('rcp请求+Loading').onClick(async () => {
-          let res = await efRcpClientApi.get<Object>({ url: '/api/eftool/get/3001', loadingTxt: 'rcp子窗口Loading' });
+          let res = await efRcpClientApi.get<Object>({
+            baseURL: AppConfig.MOCK_URL, url: '/api/test/slow/1500', loadingTxt: 'rcp子窗口Loading', loading: true
+          });
           this.result = JSON.stringify(res).slice(0, 200);
+        })
+        Button('P3回归').id('p3Regression').onClick(async () => {
+          this.result = 'P3回归执行中...';
+          try {
+            this.result = await P3Regression.run(AppConfig.MOCK_URL);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
         })
         Button('axios回归').id('axiosRegression').onClick(async () => {
           this.result = 'axios回归执行中...';

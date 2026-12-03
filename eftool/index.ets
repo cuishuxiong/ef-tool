@@ -66,7 +66,7 @@ export {
 
 
 export {
-  efRcp, EfRcpError, efRcpConfig, efRcpClientApi, EfRcpResponse
+  efRcp, EfRcp, EfRcpError, efRcpConfig, efRcpClientApi, EfRcpClientApi, EfRcpResponse
 } from '@yunkss/ef_rcp';
 
 export {

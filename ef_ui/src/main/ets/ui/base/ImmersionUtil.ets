@@ -15,7 +15,7 @@
  */
 
 import { display, window } from '@kit.ArkUI';
-import { Logger } from '@yunkss/ef_core';
+import { Logger, EfContext } from '@yunkss/ef_core';
 import { BusinessError } from '@kit.BasicServicesKit';
 
 
@@ -30,6 +30,23 @@ export class TextMargin {
  * @TODO ImmersionUtil  沉浸式导航工具类
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_ui
  */
+/**
+ * 状态栏设置(3.0新增)
+ */
+export interface StatusBarOptions {
+  backgroundColor?: string;
+  contentColor?: string;
+  visible?: boolean;
+}
+
+/**
+ * 避让区域高度(px)
+ */
+export interface AvoidHeight {
+  statusBar: number;
+  navigationIndicator: number;
+}
+
 export class ImmersionUtil {
   //适配屏幕挖孔
   //https://developer.huawei.com/consumer/cn/forum/topic/0201145617527203077?fid=0109140870620153026
@@ -105,6 +122,45 @@ export class ImmersionUtil {
    * 5.不可用区域位于中间时，不同设备左右距离可能存在小于10的差值，判断是否在中间取去左右距离差值的绝对值进行判断。
    * @returns left：左偏移量 right：右偏移量
    */
+  /**
+   * 设置状态栏(3.0新增,IAR80O)
+   * @param options backgroundColor 状态栏背景色; contentColor 状态栏文字/图标颜色(如 '#ffffff' 用于深色背景);
+   *                visible 是否显示状态栏
+   * @param windowStage 不传则使用 immersiveWindow 缓存的 windowStage,都没有时取当前最上层窗口
+   */
+  async setStatusBar(options: StatusBarOptions, windowStage?: window.WindowStage): Promise<void> {
+    const stage = windowStage ?? this.cacheWindowStage;
+    const win = stage ? stage.getMainWindowSync() : await window.getLastWindow(EfContext.getContext());
+    const props: window.SystemBarProperties = {};
+    if (options.backgroundColor) {
+      props.statusBarColor = options.backgroundColor;
+    }
+    if (options.contentColor) {
+      props.statusBarContentColor = options.contentColor;
+    }
+    if (props.statusBarColor || props.statusBarContentColor) {
+      await win.setWindowSystemBarProperties(props);
+    }
+    if (options.visible !== undefined) {
+      await win.setSpecificSystemBarEnabled('status', options.visible);
+    }
+  }
+
+  /**
+   * 获取状态栏和底部导航条高度(3.0新增,单位px),用于沉浸式布局时避让
+   */
+  getAvoidHeight(windowStage?: window.WindowStage): AvoidHeight {
+    const stage = windowStage ?? this.cacheWindowStage;
+    if (!stage) {
+      return { statusBar: 0, navigationIndicator: 0 };
+    }
+    const win = stage.getMainWindowSync();
+    return {
+      statusBar: win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height,
+      navigationIndicator: win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR).bottomRect.height
+    };
+  }
+
   getBoundingRectPosition(): TextMargin {
     if (this.boundingRect !== null && this.displayClass !== null && this.boundingRect[0] !== undefined) {
       // 不可用区域右侧到屏幕右边界的距离：屏幕宽度减去左侧宽度和不可用区域宽度

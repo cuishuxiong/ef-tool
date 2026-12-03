@@ -181,7 +181,7 @@ export class efLoadingOptions {
   /**
    * 加载内容
    */
-  @Track content: string = '';
+  @Track content: ResourceStr = '';
   /**
    * 内容字体大小
    */

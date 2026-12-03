@@ -15,6 +15,7 @@
  */
 
 import { UiConst as Const, EfContext } from '@yunkss/ef_core'
+import { promptAction } from '@kit.ArkUI';
 
 /**
  * @Author csx
@@ -32,13 +33,32 @@ export class ToastUtil {
     if (!options) {
       options = new toastOptions();
     }
-    EfContext.getUIContext().getPromptAction().showToast({
+    let toast: promptAction.ShowToastOptions = {
       message: msg,
-      duration: options.duration ? options.duration : Const.ANIMATION_DURATION,
-      bottom: options.bottom ? options.bottom : '20vp',
-      showMode: options.showMode ? options.showMode : 0,
-      alignment: options.alignment ? options.alignment : Alignment.Center
-    })
+      duration: options.duration ?? Const.ANIMATION_DURATION,
+      bottom: options.bottom ?? '20vp',
+      showMode: options.showMode ?? 0,
+      //3.0: 用 ?? 判断,alignment 传 0(TopStart)也能生效
+      alignment: options.alignment ?? Alignment.Center
+    };
+    //3.0新增样式(ID223X)
+    if (options.offset) {
+      toast.offset = options.offset;
+    }
+    if (options.backgroundColor !== undefined) {
+      toast.backgroundColor = options.backgroundColor;
+      //设置背景色时关闭默认模糊,否则颜色会和模糊叠加
+      toast.backgroundBlurStyle = options.backgroundBlurStyle ?? BlurStyle.NONE;
+    } else if (options.backgroundBlurStyle !== undefined) {
+      toast.backgroundBlurStyle = options.backgroundBlurStyle;
+    }
+    if (options.textColor !== undefined) {
+      toast.textColor = options.textColor;
+    }
+    if (options.shadow !== undefined) {
+      toast.shadow = options.shadow;
+    }
+    EfContext.getUIContext().getPromptAction().showToast(toast)
   }
 }
 
@@ -50,4 +70,24 @@ class toastOptions {
   bottom?: string | number;
   showMode?: number;
   alignment?: number;
+  /**
+   * 相对 alignment 的偏移(3.0新增)
+   */
+  offset?: Offset;
+  /**
+   * 背景色(3.0新增)
+   */
+  backgroundColor?: ResourceColor;
+  /**
+   * 文字颜色(3.0新增)
+   */
+  textColor?: ResourceColor;
+  /**
+   * 背景模糊材质(3.0新增)
+   */
+  backgroundBlurStyle?: BlurStyle;
+  /**
+   * 阴影(3.0新增)
+   */
+  shadow?: ShadowOptions | ShadowStyle;
 }

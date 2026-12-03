@@ -16,7 +16,6 @@
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { common } from '@kit.AbilityKit';
-import { IdUtil } from './IdUtil';
 
 /**
  * @Author csx
@@ -25,126 +24,117 @@ import { IdUtil } from './IdUtil';
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_core
  */
 export class Logger {
-  //优化日志   https://gitee.com/harmonyos_samples/logger
-  //获取内存信息  https://gitee.com/harmonyos_samples/debug
-
-  private static maxSize = 1024;
-  private static domain: number;
-  private static prefix: string;
-  private static format: string = '%{public}s%{public}s';
+  /**
+   * 单条日志的最大字符数。hilog 单条上限约 4096 字节,中文按3字节算,这里取1000字符保证不被截断
+   */
+  private static maxSize: number = 1000;
+  private static domain: number = 0xFF00;
+  private static prefix: string = 'efTool';
+  private static seq: number = 0;
 
   /**
-   * 初始化Logger，只需传入应用名和域
-   * @param prefix 应用名
-   * @param domain 域
+   * 初始化日志
+   * @param prefix 日志tag,默认 efTool
+   * @param ctx 上下文(3.0起可不传,保留参数兼容2.x)
+   * @param domain 日志domain,默认 0xFF00
    */
-  static init(prefix: string = 'efTool', ctx: common.Context, domain: number = 0xFF00) {
+  static init(prefix: string = 'efTool', ctx?: common.Context, domain: number = 0xFF00) {
     Logger.prefix = prefix;
     Logger.domain = domain;
-    //此处从1.1.6版本增加将日志写入文件
-    // let context = getContext() as common.UIAbilityContext;
-    // let tempDir = context.tempDir;
-    // 获取应用文件路径
-    if (ctx) {
-      let logPath = ctx.filesDir + '/logs';
-      // let stat = fs.statSync(logPath);
-      // if (stat.isDirectory()) {
-      //
-      // }
-
-    }
-
-
-    // fs.mkdirSync('./logs/');
-    // let filePath = tempDir + prefix + '.log';
-    // ToastUtil.showToast(filePath);
-
   }
 
-
   /**
-   * debug级别日志【入参为两个字符串,第一个为提示消息,第二个为错误原因】
-   * @param args 错误信息
+   * 设置单条日志最大字符数(3.0新增),超过后自动分段打印
    */
-  static debug(...args: string[]): void {
-    let content: string = args.join();
-    if (content.length <= Logger.maxSize) {
-      // 长度小于等于限制直接打印
-      hilog.debug(Logger.domain, Logger.prefix, Logger.format, args);
-    } else {
-      // 循环分段打印
-      let newPrefix = Logger.prefix + "[" + IdUtil.randomUUID() + "]"
-      while (content.length > Logger.maxSize) {
-        let logContent: string = content.substring(0, Logger.maxSize);
-        content = content.replace(logContent, '');
-        hilog.debug(Logger.domain, newPrefix, Logger.format, logContent);
-      }
-      // 打印剩余日志
-      hilog.debug(Logger.domain, newPrefix, Logger.format, content);
+  static setMaxSize(size: number): void {
+    if (size > 0) {
+      Logger.maxSize = size;
     }
   }
 
+  static debug(...args: string[]): void {
+    Logger.print(hilog.LogLevel.DEBUG, args);
+  }
+
+  static info(...args: string[]): void {
+    Logger.print(hilog.LogLevel.INFO, args);
+  }
+
+  static warn(...args: string[]): void {
+    Logger.print(hilog.LogLevel.WARN, args);
+  }
+
+  static error(...args: string[]): void {
+    Logger.print(hilog.LogLevel.ERROR, args);
+  }
+
+  static fatal(...args: string[]): void {
+    Logger.print(hilog.LogLevel.FATAL, args);
+  }
+
   /**
-   * 统一的日志打印
-   * @param logCallBack  日志级别
-   * @param args  入参
+   * 兼容2.x: 自定义输出,超长时分段回调
    */
   static printLog(logCallBack: (prefix: string, args: string[] | string) => void, ...args: string[]) {
-    let content: string = args.join();
-    if (content.length <= Logger.maxSize) {
-      // 长度小于等于限制直接打印
-      logCallBack(Logger.prefix, args);
-    } else {
-      // 循环分段打印
-      let newPrefix = Logger.prefix + "[" + IdUtil.randomUUID() + "]"
-      while (content.length > Logger.maxSize) {
-        let logContent: string = content.substring(0, Logger.maxSize);
-        content = content.replace(logContent, '');
-        logCallBack(newPrefix, logContent);
-      }
-      // 打印剩余日志
-      logCallBack(newPrefix, content);
+    const parts = Logger.split(args.join(''));
+    if (parts.length === 1) {
+      logCallBack(Logger.prefix, parts[0]);
+      return;
+    }
+    const id = Logger.nextId();
+    parts.forEach((part: string, index: number) => {
+      logCallBack(Logger.prefix, `[${id} ${index + 1}/${parts.length}] ${part}`);
+    });
+  }
+
+  /**
+   * 3.0: 所有级别都支持超长分段(IAREKS),分段时带上同一个编号和序号,方便在日志里拼回去
+   */
+  private static print(level: hilog.LogLevel, args: string[]): void {
+    const parts = Logger.split(args.join(''));
+    if (parts.length === 1) {
+      Logger.write(level, parts[0]);
+      return;
+    }
+    const id = Logger.nextId();
+    parts.forEach((part: string, index: number) => {
+      Logger.write(level, `[${id} ${index + 1}/${parts.length}] ${part}`);
+    });
+  }
+
+  private static write(level: hilog.LogLevel, content: string): void {
+    switch (level) {
+      case hilog.LogLevel.DEBUG:
+        hilog.debug(Logger.domain, Logger.prefix, '%{public}s', content);
+        break;
+      case hilog.LogLevel.INFO:
+        hilog.info(Logger.domain, Logger.prefix, '%{public}s', content);
+        break;
+      case hilog.LogLevel.WARN:
+        hilog.warn(Logger.domain, Logger.prefix, '%{public}s', content);
+        break;
+      case hilog.LogLevel.ERROR:
+        hilog.error(Logger.domain, Logger.prefix, '%{public}s', content);
+        break;
+      default:
+        hilog.fatal(Logger.domain, Logger.prefix, '%{public}s', content);
+        break;
     }
   }
 
-  /**
-   * info级别日志【入参为两个字符串,第一个为提示消息,第二个为错误原因】
-   * @param args 错误信息
-   */
-  static info(...args1: string[]): void {
-    // Logger.printLog((prefix: string, args: string[] | string) => {
-    //   hilog.info(Logger.domain, prefix, Logger.format, args);
-    // }, args1);
-    // let content: string = args.join();
-    // if (content.length <= Logger.maxSize) {
-    //   // 长度小于等于限制直接打印
-    //   hilog.info(Logger.domain, Logger.prefix, Logger.format, args);
-    // } else {
-    //   // 循环分段打印
-    //   let newPrefix = Logger.prefix + "[" + IdUtil.randomUUID() + "]"
-    //   while (content.length > Logger.maxSize) {
-    //     let logContent: string = content.substring(0, Logger.maxSize);
-    //     content = content.replace(logContent, '');
-    //     hilog.info(Logger.domain, newPrefix, Logger.format, logContent);
-    //   }
-    //   // 打印剩余日志
-    //   hilog.info(Logger.domain, newPrefix, Logger.format, content);
-    // }
+  private static split(content: string): string[] {
+    if (content.length <= Logger.maxSize) {
+      return [content];
+    }
+    const parts: string[] = [];
+    for (let i = 0; i < content.length; i += Logger.maxSize) {
+      parts.push(content.substring(i, i + Logger.maxSize));
+    }
+    return parts;
   }
 
-  /**
-   * warn级别日志【入参为两个字符串,第一个为提示消息,第二个为错误原因】
-   * @param args 错误信息
-   */
-  static warn(...args: string[]): void {
-    hilog.warn(Logger.domain, Logger.prefix, Logger.format, args);
-  }
-
-  /**
-   * error级别日志【入参为两个字符串,第一个为提示消息,第二个为错误原因】
-   * @param args 错误信息
-   */
-  static error(...args: string[]): void {
-    hilog.error(Logger.domain, Logger.prefix, Logger.format, args);
+  private static nextId(): string {
+    Logger.seq = (Logger.seq + 1) % 100000;
+    return 'L' + Logger.seq;
   }
 }

@@ -363,7 +363,7 @@ export class efAxiosParams {
   /**
    * 全局loading的加载内容,默认值为[努力获取数据中,请稍后...]
    */
-  static loadingTxt: string = EfAxiosConst.loadingTxt;
+  static loadingTxt: ResourceStr = EfAxiosConst.loadingTxt;
   /**
    * 是否开启日志
    */
@@ -372,6 +372,15 @@ export class efAxiosParams {
    *  公共请求头
    */
   static headers?: Record<string, Object>;
+  /**
+   * 动态公共header(3.0新增,ICTE5E),每次请求时调用,适合 token 等会变化的值
+   */
+  static headersProvider?: () => Record<string, Object>;
+  /**
+   * 业务数据统一预处理(3.0新增,IAUKF9),在响应解密之后、返回给调用方之前执行
+   * 可以在这里统一处理业务 code(如 401 跳登录),返回值会替换 response.data;返回 undefined 则保持原数据
+   */
+  static responseHandler?: (data: Object, response: AxiosResponse) => Object | undefined;
 }
 
 /**
@@ -411,7 +420,7 @@ efAxios.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
     return Promise.reject(e);
   }
   if (efAxiosParams.isLogger) {
-    Logger.init('efAxios', EfContext.getContext(), 0xFF00);
+    Logger.init('efAxios');
     Logger.debug("--------请求信息---------", "");
     Logger.debug("--------请求URL:", (config.baseURL as string + config.url as string));
     Logger.debug("--------请求方式:", config.method as string);
@@ -429,11 +438,17 @@ efAxios.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
 efAxios.interceptors.response.use(async (response: AxiosResponse) => {
   try {
     AxiosUtil.convertResponseInfo(response);
+    if (efAxiosParams.responseHandler && response.config.headers["Req-Type"] != "uploadOrDownload") {
+      const handled = efAxiosParams.responseHandler(response.data as Object, response);
+      if (handled !== undefined) {
+        response.data = handled;
+      }
+    }
   } finally {
     await closeRequestLoading(response.config);
   }
   if (efAxiosParams.isLogger) {
-    Logger.init('efAxios', EfContext.getContext(), 0xFF00);
+    Logger.init('efAxios');
     Logger.debug("--------响应信息---------", "");
     Logger.debug("--------响应状态:", response.status + "");
     Logger.debug("--------响应文本:", response.statusText);

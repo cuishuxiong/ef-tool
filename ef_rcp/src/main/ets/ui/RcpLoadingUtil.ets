@@ -17,9 +17,8 @@
 import { display, window } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { Logger, RandomUtil, EfContext } from '@yunkss/ef_core';
-import { rcpLoadingOptions, RcpImgLayout, RcpLoadingShape } from './rcpLoading';
+import { RcpLoadingParam, RcpImgLayout, RcpLoadingShape } from './rcpLoadingTypes';
 
-import('./rcpLoading'); // 引入命名路由页面
 
 
 /**
@@ -42,7 +41,7 @@ export class RcpLoadingUtil {
    * 显示加载框
    * @param options 加载框配置
    */
-  static async showLoading(options?: rcpLoadingOptions): Promise<void> {
+  static async showLoading(options?: RcpLoadingParam): Promise<void> {
     //创建后计数器加一  思路由coder_liu提供
     RcpLoadingUtil.showTimes += 1;
     if (RcpLoadingUtil.showTimes > 1) {
@@ -53,7 +52,7 @@ export class RcpLoadingUtil {
     await RcpLoadingUtil.creating;
   }
 
-  private static async createLoadingWindow(options?: rcpLoadingOptions): Promise<window.Window | undefined> {
+  private static async createLoadingWindow(options?: RcpLoadingParam): Promise<window.Window | undefined> {
     let windowClass: window.Window | undefined = undefined;
     try {
       let ctx = EfContext.getAbilityContext();
@@ -78,6 +77,8 @@ export class RcpLoadingUtil {
         //存储数据
         efStorage.setOrCreate('rcpLoadingOptions', options);
       }
+      //用到时才加载命名路由页面(3.0),子线程中不会加载 UI 模块
+      await import('./rcpLoading');
       await windowClass.loadContentByName('rcpLoading', efStorage);
       //获取屏幕四大角
       let d = display.getDefaultDisplaySync();

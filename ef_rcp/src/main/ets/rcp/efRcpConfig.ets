@@ -15,6 +15,7 @@
  */
 
 import { rcp } from '@kit.RemoteCommunicationKit';
+import { RcpRequestStore } from './RcpRequestStore';
 import { fileIo } from '@kit.CoreFileKit';
 
 /**
@@ -195,7 +196,7 @@ export namespace efRcpConfig {
     /**
      * loading提示内容 - 默认为【努力获取数据中,请稍后...】
      */
-    static content: string = '努力获取数据中,请稍后...';
+    static content: ResourceStr = '努力获取数据中,请稍后...';
     /**
      * 动画builder属性-图片类
      */
@@ -207,8 +208,17 @@ export namespace efRcpConfig {
     /**
      * lottie动画所需画板
      */
-    static lottieRenderingCtx: CanvasRenderingContext2D =
-      new CanvasRenderingContext2D(new RenderingContextSettings(true));
+    private static renderingCtx?: CanvasRenderingContext2D;
+
+    /**
+     * 3.0: 用到时才创建,子线程中加载 ef_rcp 不会因为没有 UI 运行时而报错
+     */
+    static get lottieRenderingCtx(): CanvasRenderingContext2D {
+      if (!loading.renderingCtx) {
+        loading.renderingCtx = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+      }
+      return loading.renderingCtx;
+    }
     /**
      * 自定义Loading弹框 1.0.8+
      */
@@ -252,7 +262,7 @@ export namespace efRcpConfig {
     /**
      * 当次请求需要设置的loading文本
      */
-    loadingTxt?: string;
+    loadingTxt?: ResourceStr;
     /**
      * 当次请求的临时开启或关闭Loading控制(1.0.6+)
      */
@@ -261,6 +271,18 @@ export namespace efRcpConfig {
      * Loading窗口的背景颜色(1.0.7+)
      */
     loadingColor?: string;
+    /**
+     * 本次请求的自定义参数(3.0新增),在拦截器中通过 efRcpConfig.getExtra(context.request) 获取(ICO78J)
+     */
+    extra?: Record<string, Object>;
+    /**
+     * 本次请求的超时设置(3.0新增),不传使用全局设置(ICYHCL)
+     */
+    timeout?: efRcpConfig.timeout;
+    /**
+     * 本次请求的代理设置(3.0新增): 'system' | 'no-proxy' | rcp.WebProxy(IBNDI0)
+     */
+    proxy?: rcp.ProxyConfiguration;
   }
 
   /**
@@ -333,6 +355,12 @@ export namespace efRcpConfig {
      * @param transferredSize 已下载字节数
      */
     onProgress?: (progress: number, totalSize: number, transferredSize: number) => void;
+    /**
+     * 收到响应头时回调(3.0新增),开始下载时就能拿到文件大小(ICYKZC)
+     * @param totalSize 文件大小(content-length),服务端未返回时为 -1
+     * @param headers 响应头
+     */
+    onStart?: (totalSize: number, headers: rcp.ResponseHeaders) => void;
   }
 
   /**
@@ -368,5 +396,19 @@ export namespace efRcpConfig {
    * 请求转换JSON失败时是否返回结果字符串
    */
   export let isConvertError: boolean = false;
+
+  /**
+   * 是否自动忽略请求参数中值为 null/undefined 的字段(3.0新增,ID4AVC),通过 efRcp.ignoreNullParams() 开启
+   */
+  export let ignoreNull: boolean = false;
+
+  /**
+   * 获取请求的自定义参数(3.0新增),在自定义拦截器中使用:
+   * const extra = efRcpConfig.getExtra(context.request);
+   * @param request 请求对象
+   */
+  export function getExtra(request: rcp.Request): Record<string, Object> | undefined {
+    return RcpRequestStore.get(request.id);
+  }
 
 }

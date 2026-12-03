@@ -16,6 +16,9 @@
 
 import { UiConst } from '@yunkss/ef_core';
 import { efRcpConfig } from '../rcp/efRcpConfig';
+import { RcpLoadingShape, RcpImgLayout } from './rcpLoadingTypes';
+
+export { RcpLoadingShape, RcpImgLayout } from './rcpLoadingTypes';
 
 
 @Extend(Text)
@@ -190,7 +193,7 @@ export class rcpLoadingOptions {
   /**
    * 加载内容
    */
-  @Track content: string = '';
+  @Track content: ResourceStr = '';
   /**
    * 内容字体大小
    */
@@ -215,41 +218,4 @@ export class rcpLoadingOptions {
   constructor() {
     this.content = '小的正在努力加载中...';
   }
-}
-
-
-/**
- * 弹框形状布局
- */
-export enum RcpLoadingShape {
-  /**
-   * 正方形
-   */
-  SQUARE,
-  /**
-   * 矩形
-   */
-  RECTANGLE
-}
-
-/**
- * 图片文字布局枚举
- */
-export enum RcpImgLayout {
-  /**
-   * 图片在文字上方
-   */
-  TOP,
-  /**
-   * 图片在文字下方
-   */
-  BOTTOM,
-  /**
-   * 图片在文字左侧
-   */
-  LEFT,
-  /**
-   * 图片在文字右侧
-   */
-  RIGHT
 }

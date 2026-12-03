@@ -38,23 +38,33 @@ class EfClientApi {
    * @param headers  传入的header
    * @returns 拼接结果
    */
-  private static appendHeader(headers?: Record<string, Object>): AxiosHeaders {
+  private static appendHeader(headers?: Record<string, Object>, ignoreCommon?: boolean): AxiosHeaders {
     let addHead: AxiosHeaders = new AxiosHeaders();
-    //是否有传入header
+    //3.0: 先放公共header,再放本次请求的header(同名时以本次请求为准);单个接口可以关闭公共header(ICTE5E)
+    if (!ignoreCommon) {
+      if (efAxiosParams.headers) {
+        Object.entries(efAxiosParams.headers).forEach((row) => {
+          addHead.set(row[0], row[1] as string, true);
+        });
+      }
+      //动态公共header,每次请求时调用
+      if (efAxiosParams.headersProvider) {
+        const dynamic = efAxiosParams.headersProvider();
+        if (dynamic) {
+          Object.entries(dynamic).forEach((row) => {
+            addHead.set(row[0], row[1] as string, true);
+          });
+        }
+      }
+    }
     if (headers) {
       Object.entries(headers).forEach((row) => {
         addHead.set(row[0], row[1] as string, true);
       });
     }
-
-    //是否有公共header
-    if (efAxiosParams.headers) {
-      Object.entries(efAxiosParams.headers).forEach((row) => {
-        addHead.set(row[0], row[1] as string, true);
-      });
-    }
     return addHead;
   }
+
 
   /**
    * 拼接url
@@ -84,7 +94,7 @@ class EfClientApi {
       //发送请求
       let response: AxiosResponse<E> =
         await efAxios.post<E, AxiosResponse<E>, F>(efClientParams.url, efClientParams.query, {
-          headers: EfClientApi.appendHeader(efClientParams.headers),
+          headers: EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders),
           baseURL: EfClientApi.appendBaseURL(efClientParams.baseUrl)
         });
       //如果当前请求更改过loading文字的话 - 更改默认值
@@ -119,7 +129,7 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = efClientParams.loadingTxt;
       }
-      let addHead: AxiosHeaders = EfClientApi.appendHeader(efClientParams.headers);
+      let addHead: AxiosHeaders = EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders);
       addHead.set('Content-Type', 'multipart/form-data', true);
       addHead.set('Accept', '*/*', true);
       let response: AxiosResponse<E> =
@@ -159,7 +169,7 @@ class EfClientApi {
         efAxiosParams.loadingTxt = efClientParams.loadingTxt;
       }
       let response: AxiosResponse<E> = await efAxios.get<E, AxiosResponse<E>, null>(efClientParams.url, {
-        headers: EfClientApi.appendHeader(efClientParams.headers),
+        headers: EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders),
         baseURL: EfClientApi.appendBaseURL(efClientParams.baseUrl)
       });
       //如果当前请求更改过loading文字的话 - 更改默认值
@@ -195,7 +205,7 @@ class EfClientApi {
       }
       let response: AxiosResponse<E> = await efAxios.get<E, AxiosResponse<E>, null>(efClientParams.url, {
         params: efClientParams.params,
-        headers: EfClientApi.appendHeader(efClientParams.headers),
+        headers: EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders),
         baseURL: EfClientApi.appendBaseURL(efClientParams.baseUrl)
       });
       //如果当前请求更改过loading文字的话 - 更改默认值
@@ -231,7 +241,7 @@ class EfClientApi {
       }
       let response: AxiosResponse<E> =
         await efAxios.put<E, AxiosResponse<E>, F>(efClientParams.url, efClientParams.query, {
-          headers: EfClientApi.appendHeader(efClientParams.headers),
+          headers: EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders),
           baseURL: EfClientApi.appendBaseURL(efClientParams.baseUrl)
         });
       //如果当前请求更改过loading文字的话 - 更改默认值
@@ -266,7 +276,7 @@ class EfClientApi {
         efAxiosParams.loadingTxt = efClientParams.loadingTxt;
       }
       let response: AxiosResponse<E> = await efAxios.delete<E, AxiosResponse<E>, null>(efClientParams.url, {
-        headers: EfClientApi.appendHeader(efClientParams.headers),
+        headers: EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders),
         baseURL: EfClientApi.appendBaseURL(efClientParams.baseUrl)
       });
       //如果当前请求更改过loading文字的话 - 更改默认值
@@ -347,16 +357,10 @@ class EfClientApi {
         })
       }
       //需要添加的header对象
-      let addHead: AxiosHeaders = EfClientApi.appendHeader(efClientParams.headers);
+      let addHead: AxiosHeaders = EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders);
       addHead.set('Content-Type', 'multipart/form-data', true);
       addHead.set('Accept', '*/*', true);
       addHead.set('Req-Type', 'uploadOrDownload', true);
-      //是否有公共header
-      if (efAxiosParams.headers) {
-        Object.entries(efAxiosParams.headers).forEach((row) => {
-          addHead.set(row[0], row[1] as string, true);
-        });
-      }
       let response: AxiosResponse<string> =
         await efAxios.post<string, AxiosResponse<string>, FormData>(efClientParams.url, formData, {
           headers: addHead,
@@ -418,14 +422,8 @@ class EfClientApi {
         return "下载失败,无法创建下载目录或删除已存在的文件~";
       }
       //需要添加的header对象
-      let addHead: AxiosHeaders = EfClientApi.appendHeader(efClientParams.headers);
+      let addHead: AxiosHeaders = EfClientApi.appendHeader(efClientParams.headers, efClientParams.ignoreCommonHeaders);
       addHead.set('Req-Type', 'uploadOrDownload', true);
-      //是否有公共header
-      if (efAxiosParams.headers) {
-        Object.entries(efAxiosParams.headers).forEach((row) => {
-          addHead.set(row[0], row[1] as string, true);
-        });
-      }
       //下载
       let response: AxiosResponse<string> = await efAxios({
         url: efClientParams.url,
@@ -509,7 +507,11 @@ export class efClientParams<T> {
   /**
    * 单个请求需要更改的loading提示
    */
-  loadingTxt?: string;
+  loadingTxt?: ResourceStr;
+  /**
+   * 本次请求不携带公共header(3.0新增,ICTE5E),包括 efAxiosParams.headers 和 headersProvider
+   */
+  ignoreCommonHeaders?: boolean;
 }
 
 

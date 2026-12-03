@@ -19,11 +19,12 @@ import { JSON } from '@kit.ArkTS';
 import fs from '@ohos.file.fs';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { ClassConstructor } from 'class-transformer';
+import { efRcp, EfRcp } from './EfRcp';
+import { RcpRequestStore } from './RcpRequestStore';
 import { EfContext } from '@yunkss/ef_core';
-import { efRcp } from './EfRcp';
 import { efRcpConfig } from './efRcpConfig';
 import { RcpLoadingUtil } from '../ui/RcpLoadingUtil';
-import { RcpImgLayout, RcpLoadingShape } from '../ui/rcpLoading';
+import { RcpImgLayout, RcpLoadingShape } from '../ui/rcpLoadingTypes';
 import { EfRcpError } from './EfRcpError';
 import { EfRcpResponse } from './EfRcpResponse';
 import { RcpResponseUtil } from './RcpResponseUtil';
@@ -41,6 +42,18 @@ type ResponseHandler<E> = (response: rcp.Response) => EfRcpResponse<E>;
  */
 export class EfRcpClientApi {
   /**
+   * 当前使用的 efRcp 实例(3.0新增),默认是全局单例 efRcp
+   */
+  private rcp: EfRcp;
+
+  /**
+   * @param instance efRcp 实例,不传使用全局单例;多实例/子线程场景传入 EfRcp.newInstance() 创建的实例
+   */
+  constructor(instance?: EfRcp) {
+    this.rcp = instance ?? efRcp;
+  }
+
+  /**
    * 进行中的请求,用于 cancel
    */
   private static pending: Map<string, rcp.Request> = new Map();
@@ -55,7 +68,7 @@ export class EfRcpClientApi {
    * @param defaultContentType 未指定content-type时使用的默认值,传空字符串表示不发送content-type(如下载)
    * @returns 拼接完公共系列全部完整header
    */
-  private static buildHeaders(headers?: Record<string, string>, defaultContentType: string = 'application/json'):
+  private buildHeaders(headers?: Record<string, string>, defaultContentType: string = 'application/json'):
     rcp.RequestHeaders {
     //需要添加的header对象
     let addHead: rcp.RequestHeaders = {};
@@ -68,7 +81,7 @@ export class EfRcpClientApi {
       }
     }
     //获取全局header配置
-    let cfg = efRcp.builder().configuration;
+    let cfg = this.rcp.builder().configuration;
     //如果配置中有headers
     if (cfg && cfg.headers) {
       Object.entries(cfg.headers).forEach((row) => {
@@ -108,9 +121,9 @@ export class EfRcpClientApi {
    * @param cookies 传入的自定义cookies
    * @returns 拼接完公共系列全部完整cookies
    */
-  private static buildCookies(cookies?: Record<string, string>): rcp.RequestCookies {
+  private buildCookies(cookies?: Record<string, string>): rcp.RequestCookies {
     let addCookie: rcp.RequestCookies = {};
-    let cfg = efRcp.builder().configuration;
+    let cfg = this.rcp.builder().configuration;
     if (cfg && cfg.cookies) {
       Object.entries(cfg.cookies).forEach((row) => {
         addCookie[row[0]] = row[1];
@@ -166,15 +179,32 @@ export class EfRcpClientApi {
    * @param url 最终请求地址(未拼接baseURL)
    * @param defaultContentType 默认content-type
    */
-  private static buildRequest(param: efRcpConfig.commonParams, method: string, url: string,
+  private buildRequest(param: efRcpConfig.commonParams, method: string, url: string,
     defaultContentType: string = 'application/json'): rcp.Request {
     if (param.baseURL) {
       url = param.baseURL + url;
     }
     const request = new rcp.Request(url, method as rcp.HttpMethod,
-      EfRcpClientApi.buildHeaders(param.headers, defaultContentType), undefined,
-      EfRcpClientApi.buildCookies(param.cookies));
+      this.buildHeaders(param.headers, defaultContentType), undefined,
+      this.buildCookies(param.cookies));
     EfRcpClientApi.rawUrls.set(request.id, url);
+    //自定义参数,供拦截器读取
+    RcpRequestStore.set(request.id, param.extra);
+    //单次请求的超时
+    if (param.timeout && (param.timeout.connectMs || param.timeout.transferMs)) {
+      const timeout: rcp.Timeout = {};
+      if (param.timeout.connectMs) {
+        timeout.connectMs = param.timeout.connectMs;
+      }
+      if (param.timeout.transferMs) {
+        timeout.transferMs = param.timeout.transferMs;
+      }
+      EfRcpClientApi.ensureConfiguration(request).transfer = { timeout: timeout };
+    }
+    //单次请求的代理
+    if (param.proxy) {
+      EfRcpClientApi.ensureConfiguration(request).proxy = param.proxy;
+    }
     return request;
   }
 
@@ -182,7 +212,28 @@ export class EfRcpClientApi {
    * 是否需要显示loading,单次请求的设置优先于全局设置
    */
   private static needLoading(loading?: boolean): boolean {
+    //子线程(如 @Concurrent)中没有UI上下文,不显示 loading
+    if (!EfContext.isReady()) {
+      return false;
+    }
     return loading === undefined || loading === null ? efRcpConfig.loading.enable : loading;
+  }
+
+  /**
+   * 开启 ignoreNullParams 后,去掉值为 null/undefined 的字段(只处理第一层)
+   */
+  private static stripNull<T>(query: T): T {
+    if (!efRcpConfig.ignoreNull || query === null || query === undefined || typeof query !== 'object' ||
+      Array.isArray(query) || query instanceof ArrayBuffer) {
+      return query;
+    }
+    const result: Record<string, Object> = {};
+    Object.entries(query as Record<string, Object>).forEach((row) => {
+      if (row[1] !== null && row[1] !== undefined) {
+        result[row[0]] = row[1];
+      }
+    });
+    return result as Object as T;
   }
 
   /**
@@ -225,7 +276,7 @@ export class EfRcpClientApi {
    * @param securityCfg 本次请求的证书配置
    * @param handler 自定义响应处理
    */
-  private static async execute<E>(request: rcp.Request, param: efRcpConfig.commonParams,
+  private async execute<E>(request: rcp.Request, param: efRcpConfig.commonParams,
     cls?: ClassConstructor<E>, securityCfg?: efRcpConfig.securityCfg,
     handler?: ResponseHandler<E>): Promise<EfRcpResponse<E>> {
     const showLoading = EfRcpClientApi.needLoading(param.loading);
@@ -246,7 +297,7 @@ export class EfRcpClientApi {
       }
       EfRcpClientApi.pending.set(key, request);
       //发送请求
-      const response = await efRcp.builder().fetch(request);
+      const response = await this.rcp.builder().fetch(request);
       if (handler) {
         return handler(response);
       }
@@ -255,6 +306,7 @@ export class EfRcpClientApi {
       return { error: EfRcpClientApi.toEfRcpError(e as Object) };
     } finally {
       EfRcpClientApi.pending.delete(key);
+      RcpRequestStore.delete(request.id);
       if (showLoading) {
         await RcpLoadingUtil.closeLoading();
       }
@@ -273,7 +325,7 @@ export class EfRcpClientApi {
       request.content = query as rcp.RequestContent;
       return;
     }
-    request.content = JSON.stringify(query);
+    request.content = JSON.stringify(EfRcpClientApi.stripNull(query));
   }
 
   /**
@@ -296,11 +348,11 @@ export class EfRcpClientApi {
    */
   async post<E>(postParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    const request = EfRcpClientApi.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam));
+    const request = this.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam));
     if (postParam.isParams !== true) {
       EfRcpClientApi.setJsonContent(request, postParam.query);
     }
-    return EfRcpClientApi.execute<E>(request, postParam, cls, securityCfg);
+    return this.execute<E>(request, postParam, cls, securityCfg);
   }
 
   /**
@@ -312,12 +364,12 @@ export class EfRcpClientApi {
    */
   async postForm<E>(postParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    const request = EfRcpClientApi.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam),
+    const request = this.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam),
       'application/x-www-form-urlencoded');
     if (postParam.isParams !== true && postParam.query) {
-      request.content = new rcp.Form(postParam.query as rcp.FormFields);
+      request.content = new rcp.Form(EfRcpClientApi.stripNull(postParam.query) as rcp.FormFields);
     }
-    return EfRcpClientApi.execute<E>(request, postParam, cls, securityCfg);
+    return this.execute<E>(request, postParam, cls, securityCfg);
   }
 
   /**
@@ -330,12 +382,12 @@ export class EfRcpClientApi {
   async postMultipartForm<E>(postParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
     //rcp会在content-type后自动追加boundary
-    const request = EfRcpClientApi.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam),
+    const request = this.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam),
       'multipart/form-data');
     if (postParam.isParams !== true && postParam.query) {
       request.content = new rcp.MultipartForm(postParam.query as rcp.MultipartFormFields);
     }
-    return EfRcpClientApi.execute<E>(request, postParam, cls, securityCfg);
+    return this.execute<E>(request, postParam, cls, securityCfg);
   }
 
   /**
@@ -347,8 +399,8 @@ export class EfRcpClientApi {
    */
   async get<E>(getParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    const request = EfRcpClientApi.buildRequest(getParam, 'GET', EfRcpClientApi.resolveUrl(getParam));
-    return EfRcpClientApi.execute<E>(request, getParam, cls, securityCfg);
+    const request = this.buildRequest(getParam, 'GET', EfRcpClientApi.resolveUrl(getParam));
+    return this.execute<E>(request, getParam, cls, securityCfg);
   }
 
   /**
@@ -360,11 +412,11 @@ export class EfRcpClientApi {
    */
   async put<E>(putParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    const request = EfRcpClientApi.buildRequest(putParam, 'PUT', EfRcpClientApi.resolveUrl(putParam));
+    const request = this.buildRequest(putParam, 'PUT', EfRcpClientApi.resolveUrl(putParam));
     if (putParam.isParams !== true) {
       EfRcpClientApi.setJsonContent(request, putParam.query);
     }
-    return EfRcpClientApi.execute<E>(request, putParam, cls, securityCfg);
+    return this.execute<E>(request, putParam, cls, securityCfg);
   }
 
   /**
@@ -376,12 +428,12 @@ export class EfRcpClientApi {
    */
   async putForm<E>(putParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    const request = EfRcpClientApi.buildRequest(putParam, 'PUT', EfRcpClientApi.resolveUrl(putParam),
+    const request = this.buildRequest(putParam, 'PUT', EfRcpClientApi.resolveUrl(putParam),
       'application/x-www-form-urlencoded');
     if (putParam.isParams !== true && putParam.query) {
-      request.content = new rcp.Form(putParam.query as rcp.FormFields);
+      request.content = new rcp.Form(EfRcpClientApi.stripNull(putParam.query) as rcp.FormFields);
     }
-    return EfRcpClientApi.execute<E>(request, putParam, cls, securityCfg);
+    return this.execute<E>(request, putParam, cls, securityCfg);
   }
 
   /**
@@ -393,13 +445,30 @@ export class EfRcpClientApi {
    */
   async delete<E>(deleteParam: efRcpConfig.deleteParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    const request = EfRcpClientApi.buildRequest(deleteParam, 'DELETE', deleteParam.url);
+    const request = this.buildRequest(deleteParam, 'DELETE', deleteParam.url);
     //判断是否body传参,空对象不发送请求体
     if (deleteParam.query && Object.keys(deleteParam.query as object).length > 0) {
       EfRcpClientApi.setJsonContent(request, deleteParam.query);
     }
-    return EfRcpClientApi.execute<E>(request, deleteParam, cls, securityCfg);
+    return this.execute<E>(request, deleteParam, cls, securityCfg);
   }
+  /**
+   * delete请求 - 表单参数(3.0新增,IBZMWF)
+   * @param deleteParam delete请求入参,详见efRcpConfig.requestBaseParams,isParams为true时参数拼接到URL
+   * @param cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错
+   * @param securityCfg 本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
+   * @returns 响应结果
+   */
+  async deleteForm<E>(deleteParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
+    securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
+    const request = this.buildRequest(deleteParam, 'DELETE', EfRcpClientApi.resolveUrl(deleteParam),
+      'application/x-www-form-urlencoded');
+    if (deleteParam.isParams !== true && deleteParam.query) {
+      request.content = new rcp.Form(EfRcpClientApi.stripNull(deleteParam.query) as rcp.FormFields);
+    }
+    return this.execute<E>(request, deleteParam, cls, securityCfg);
+  }
+
 
   /**
    * patch请求
@@ -410,11 +479,11 @@ export class EfRcpClientApi {
    */
   async patch<E>(patchParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    const request = EfRcpClientApi.buildRequest(patchParam, 'PATCH', EfRcpClientApi.resolveUrl(patchParam));
+    const request = this.buildRequest(patchParam, 'PATCH', EfRcpClientApi.resolveUrl(patchParam));
     if (patchParam.isParams !== true) {
       EfRcpClientApi.setJsonContent(request, patchParam.query);
     }
-    return EfRcpClientApi.execute<E>(request, patchParam, cls, securityCfg);
+    return this.execute<E>(request, patchParam, cls, securityCfg);
   }
 
   /**
@@ -433,7 +502,7 @@ export class EfRcpClientApi {
       }
     }
     if (request) {
-      efRcp.builder().cancel(request);
+      this.rcp.builder().cancel(request);
     }
   }
 
@@ -447,7 +516,7 @@ export class EfRcpClientApi {
   async uploadFile<E>(uploadParam: efRcpConfig.uploadParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
     //rcp会在content-type后自动追加boundary
-    const request = EfRcpClientApi.buildRequest(uploadParam, 'POST', uploadParam.url, 'multipart/form-data');
+    const request = this.buildRequest(uploadParam, 'POST', uploadParam.url, 'multipart/form-data');
     request.content = new rcp.MultipartForm(uploadParam.fileInfo);
     //是否需要断点续传
     if (uploadParam.transferRange && (uploadParam.transferRange.from || uploadParam.transferRange.to)) {
@@ -464,7 +533,7 @@ export class EfRcpClientApi {
         }
       };
     }
-    return EfRcpClientApi.execute<E>(request, uploadParam, cls, securityCfg);
+    return this.execute<E>(request, uploadParam, cls, securityCfg);
   }
 
   /**
@@ -491,20 +560,28 @@ export class EfRcpClientApi {
   /**
    * 构建下载请求(携带token、公共header、证书、进度回调)
    */
-  private static buildDownloadRequest(downloadParam: efRcpConfig.downloadParams,
+  private buildDownloadRequest(downloadParam: efRcpConfig.downloadParams,
     destination: rcp.ResponseBodyDestination): rcp.Request {
     //下载请求不强制content-type
-    const request = EfRcpClientApi.buildRequest(downloadParam, 'GET', downloadParam.url, '');
+    const request = this.buildRequest(downloadParam, 'GET', downloadParam.url, '');
     request.destination = destination;
     const onProgress = downloadParam.onProgress;
-    if (onProgress) {
-      EfRcpClientApi.ensureConfiguration(request).tracing = {
-        httpEventsHandler: {
-          onDownloadProgress: (totalSize: number, transferredSize: number) => {
-            onProgress(EfRcpClientApi.toPercent(totalSize, transferredSize), totalSize, transferredSize);
-          }
-        }
-      };
+    const onStart = downloadParam.onStart;
+    if (onProgress || onStart) {
+      const handler: rcp.HttpEventsHandler = {};
+      if (onProgress) {
+        handler.onDownloadProgress = (totalSize: number, transferredSize: number) => {
+          onProgress(EfRcpClientApi.toPercent(totalSize, transferredSize), totalSize, transferredSize);
+        };
+      }
+      if (onStart) {
+        //收到响应头时就回调文件大小(ICYKZC)
+        handler.onHeaderReceive = (headers: rcp.ResponseHeaders) => {
+          const length = Number(RcpResponseUtil.getHeader(headers, 'content-length'));
+          onStart(isNaN(length) || length <= 0 ? -1 : length, headers);
+        };
+      }
+      EfRcpClientApi.ensureConfiguration(request).tracing = { httpEventsHandler: handler };
     }
     return request;
   }
@@ -547,8 +624,8 @@ export class EfRcpClientApi {
     } catch (e) {
       return { error: EfRcpClientApi.toEfRcpError(e as Object) };
     }
-    const request = EfRcpClientApi.buildDownloadRequest(downloadParam, { kind: 'file', file: filePath });
-    return EfRcpClientApi.execute<string>(request, downloadParam, undefined, securityCfg,
+    const request = this.buildDownloadRequest(downloadParam, { kind: 'file', file: filePath });
+    return this.execute<string>(request, downloadParam, undefined, securityCfg,
       EfRcpClientApi.downloadHandler(filePath));
   }
 
@@ -570,8 +647,8 @@ export class EfRcpClientApi {
       return { error: EfRcpClientApi.toEfRcpError(e as Object) };
     }
     try {
-      const request = EfRcpClientApi.buildDownloadRequest(downloadParam, { kind: 'stream', stream: stream });
-      return await EfRcpClientApi.execute<string>(request, downloadParam, undefined, securityCfg,
+      const request = this.buildDownloadRequest(downloadParam, { kind: 'stream', stream: stream });
+      return await this.execute<string>(request, downloadParam, undefined, securityCfg,
         EfRcpClientApi.downloadHandler(filePath));
     } finally {
       try {
