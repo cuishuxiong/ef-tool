@@ -15,6 +15,8 @@
  */
 
 import { DateConst, DateUtil } from '@yunkss/ef_core';
+import { plainToInstance, ClassConstructor } from 'class-transformer';
+import { JSONCore } from './JSONCore';
 
 /**
  * @Author csx
@@ -31,45 +33,37 @@ export class JSONUtil {
    * @deprecated 使用JSONObject或者JSONArray/JSONArrayList 方法代替
    */
   static toJSONString(object: Object, formatStr?: string): string {
-    const stringifyValue = (value: Object): string => {
-      if (value instanceof Map) {
-        let jsonObject: Record<string, Object> = {};
-        value.forEach((val: string, key: Object) => {
-          if (key !== undefined && val !== undefined) {
-            jsonObject[key as string] = stringifyValue(val);
-          }
-        });
-        return JSON.stringify(jsonObject);
-      } else if (Array.isArray(value)) {
-        let a: Object[] = value.map((item: Object) => stringifyValue(item));
-        return JSON.stringify(a);
-      } else if (value instanceof Date) {
-        if (!formatStr) {
-          formatStr = DateConst.YMD_HLINE
-        }
-        return DateUtil.format(value, formatStr);
-      } else if (typeof value === 'number') {
-        return new String(value).toString();
-      } else if (typeof value === 'boolean') {
-        return new String(value).toString();
-      } else if (typeof value === 'object') {
-        let result: Record<string, Object> = {};
-        let val = value as Record<string, Object>;
-        for (let key of Object.entries(val)) {
-          result[key[0]] = stringifyValue(key[1]);
-        }
-        return JSON.stringify(result);
-      } else {
-        return value;
-      }
-    };
-
-    if (Array.isArray(object)) {
-      return JSON.stringify(object.map((item: Object) => stringifyValue(item)));
-    } else {
-      return stringifyValue(object);
-    }
+    //3.0: 先转换成普通对象再统一序列化一次(2.x 会对嵌套对象重复序列化,数字也会变成字符串)
+    return JSON.stringify(JSONUtil.toPlain(object, formatStr ?? DateConst.YMD_HLINE));
   }
+
+  private static toPlain(value: Object | null | undefined, formatStr: string): Object | null {
+    if (value === null || value === undefined) {
+      return null;
+    }
+    if (value instanceof Date) {
+      return DateUtil.format(value, formatStr);
+    }
+    if (value instanceof Map) {
+      let obj: Record<string, Object | null> = {};
+      (value as Map<Object, Object>).forEach((val: Object, key: Object) => {
+        obj[String(key)] = JSONUtil.toPlain(val, formatStr);
+      });
+      return obj;
+    }
+    if (Array.isArray(value)) {
+      return (value as Object[]).map((item: Object) => JSONUtil.toPlain(item, formatStr));
+    }
+    if (typeof value === 'object') {
+      let obj: Record<string, Object | null> = {};
+      Object.entries(value as Record<string, Object>).forEach((entry) => {
+        obj[entry[0]] = JSONUtil.toPlain(entry[1], formatStr);
+      });
+      return obj;
+    }
+    return value;
+  }
+
 
 
   /**
@@ -88,41 +82,37 @@ export class JSONUtil {
    * @param formatStr 字符串格式化模版
    * @deprecated 使用JSONObject或者JSONArray/JSONArrayList 方法代替
    */
-  static parseObject<T>(jsonStr: string, formatStr?: string): T {
-    const parseValue = (value: Object): Object => {
-      if (JSONUtil.isJSONStringArray(value as string)) {
-        return JSONUtil.parseStringArray(value as string);
-      } else if (!DateUtil.isDate(value as string) && JSONUtil.isNumber(value as string)) {
-        return parseFloat(value as string);
-      } else if (DateUtil.isDate(value as string)) {
-        if (!formatStr) {
-          formatStr = DateConst.YMD_HLINE
-        }
-        return DateUtil.formatDate(value as string, formatStr);
-      } else if (JSONUtil.isBoolean(value as string)) {
-        return new Boolean(value).valueOf();
-      } else if (JSONUtil.isJSONString(value as string)) {
-        return JSONUtil.parseObject(value as string);
-      } else {
-        return value;
-      }
-    };
-    let result: Record<string, Object> = {};
-    let json: Record<string, Object> = JSON.parse(jsonStr);
-    for (let key of Object.entries(json)) {
-
-
-      let value = key[1];
-      if (Array.isArray(value)) {
-        result[key[0]] = parseValue(value) as [];
-      } else if (JSONUtil.isJSONStringArray(value as string)) {
-        result[key[0]] = parseValue(value) as [];
-      } else {
-        result[key[0]] = parseValue(value);
-      }
+  static parseObject<T>(jsonStr: string, formatStr?: string, cls?: ClassConstructor<T>): T {
+    let data = JSONUtil.fromPlain(JSON.parse(JSONCore.normalize(jsonStr)) as Object, formatStr ?? DateConst.YMD_HLINE);
+    if (cls) {
+      return plainToInstance(cls, data as Object) as T;
     }
-    return result as T;
+    return data as T;
   }
+
+  /**
+   * 3.0: 只对严格匹配的日期字符串做格式化,数字字符串、布尔字符串、字符串数组保持原样
+   */
+  private static fromPlain(value: Object | null, formatStr: string): Object | null {
+    if (value === null || value === undefined) {
+      return null;
+    }
+    if (Array.isArray(value)) {
+      return (value as Object[]).map((item: Object) => JSONUtil.fromPlain(item, formatStr));
+    }
+    if (typeof value === 'object') {
+      let obj: Record<string, Object | null> = {};
+      Object.entries(value as Record<string, Object>).forEach((entry) => {
+        obj[entry[0]] = JSONUtil.fromPlain(entry[1], formatStr);
+      });
+      return obj;
+    }
+    if (typeof value === 'string' && JSONCore.isDateLike(value as string)) {
+      return DateUtil.formatDate(value as string, formatStr);
+    }
+    return value;
+  }
+
 
 
   /**
@@ -132,15 +122,17 @@ export class JSONUtil {
    * @returns
    * @deprecated 使用JSONObject或者JSONArray/JSONArrayList 方法代替
    */
-  static parseArray<T>(jsonStr: string, formatStr?: string): Array<T> {
-    let result: Array<T> = new Array<T>();
-    let arr: Record<string, Object> = JSON.parse(jsonStr);
-    for (let index = 0; index < arr.length; index++) {
-      const item = arr[index];
-      result.push(JSONUtil.parseObject<T>(item as string, formatStr));
+  static parseArray<T>(jsonStr: string, formatStr?: string, cls?: ClassConstructor<T>): Array<T> {
+    let arr = JSONUtil.fromPlain(JSON.parse(JSONCore.normalize(jsonStr)) as Object, formatStr ?? DateConst.YMD_HLINE);
+    if (!Array.isArray(arr)) {
+      return new Array<T>();
     }
-    return result;
+    if (cls) {
+      return (arr as Object[]).map((item: Object) => plainToInstance(cls, item) as T);
+    }
+    return arr as Array<T>;
   }
+
 
   /**
    * 将字符串格式Array转换成Array数组
@@ -148,14 +140,20 @@ export class JSONUtil {
    * @returns
    */
   public static parseStringArray(jsonStr: string): Array<Object> {
-    const jsonArray: Record<string, Object> = JSON.parse(jsonStr); // 解析字符串为对象数组
-    const result: Array<Object> = new Array();
-    for (let key of Object.entries(jsonArray as Record<string, Object>)) {
-      const obj: Record<string, Object> = JSON.parse(key[1] as string); // 解析字符串为对象
-      result.push(obj);
+    const arr: Object = JSON.parse(JSONCore.normalize(jsonStr));
+    if (!Array.isArray(arr)) {
+      return new Array<Object>();
     }
-    return result;
+    //元素是JSON字符串时再解析一次,其他元素(普通字符串/数字/对象)原样返回
+    return (arr as Object[]).map((item: Object): Object => {
+      if (typeof item === 'string' && JSONUtil.isJSONString(item as string) &&
+        ((item as string).trim().startsWith('{') || (item as string).trim().startsWith('['))) {
+        return JSON.parse(item as string) as Object;
+      }
+      return item;
+    });
   }
+
 
   /**
    * 判断传入的字符串是否是布尔类型
@@ -225,6 +223,6 @@ export class JSONUtil {
    * @returns
    */
   public static isNumber(str: string): boolean {
-    return /^\d+(\.\d+)?$/.test(str);
+    return /^-?\d+(\.\d+)?$/.test(str);
   }
 }

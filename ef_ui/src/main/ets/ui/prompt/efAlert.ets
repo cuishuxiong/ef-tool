@@ -106,6 +106,9 @@ struct efAlert {
       }
       .backgroundColor('#fff')
       .borderRadius(UiConst.NUMBER_10)
+      //平板/折叠屏等宽屏上限制最大宽度,避免铺满整屏(先给定100%宽度,子元素的100%才会相对卡片计算)
+      .width('100%')
+      .constraintSize({ maxWidth: 440 })
       .margin({
         top: UiConst.NUMBER_20,
         bottom: UiConst.NUMBER_20,

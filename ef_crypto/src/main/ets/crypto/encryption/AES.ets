@@ -19,6 +19,7 @@ import { util } from '@kit.ArkTS';
 import { StrAndUintUtil } from '../util/StrAndUintUtil';
 import { RandomUtil } from '@yunkss/ef_core';
 import { CryptoUtil } from '../util/CryptoUtil';
+import { CryptoSyncUtil } from '../util/CryptoSyncUtil';
 
 
 /**
@@ -28,36 +29,6 @@ import { CryptoUtil } from '../util/CryptoUtil';
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_crypto
  */
 export class AES {
-  /**
-   * gcm对象
-   */
-  private static gcmParams = AES.genGcmParamsSpec();
-
-  /**
-   * 生成GCM所需数据
-   * @returns
-   */
-  private static genGcmParamsSpec(): crypto.GcmParamsSpec {
-    // let arr = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; // 12 bytes
-    // let dataIv = new Uint8Array(arr);
-    let ivBlob: crypto.DataBlob = { data: RandomUtil.randomUnitBySize(12) };
-    // arr = [0, 0, 0, 0, 0, 0, 0, 0]; // 8 bytes
-    // let dataAad = new Uint8Array(arr);
-    let aadBlob: crypto.DataBlob = { data: RandomUtil.randomUnitBySize(8) };
-    // arr = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; // 16 bytes
-    // let dataTag = new Uint8Array(arr);
-    let tagBlob: crypto.DataBlob = {
-      data: RandomUtil.randomUnitBySize(16)
-    };
-    // GCM的authTag在加密时从doFinal结果中获取，在解密时填入init函数的params参数中
-    let gcmParamsSpec: crypto.GcmParamsSpec = {
-      iv: ivBlob,
-      aad: aadBlob,
-      authTag: tagBlob,
-      algName: "GcmParamsSpec"
-    };
-    return gcmParamsSpec;
-  }
 
   /**
    * 生成AES的对称密钥
@@ -77,32 +48,16 @@ export class AES {
 
 
   /**
-   * 加密-GCM模式
+   * 加密-GCM模式(3.0起输出 IV(12字节)+密文+authTag(16字节),可跨设备/跨进程解密,与Java AES/GCM/NoPadding兼容)
    * @param str  待加密的字符串
    * @param aesKey   AES密钥
    * @returns
    */
   static async encodeGCM(str: string, aesKey: string): Promise<string> {
-    //转换key
     let symKey = await CryptoUtil.convertKeyFromStr(aesKey, 'AES256', 256);
-    // 初始化加解密操作环境
-    let mode = crypto.CryptoMode.ENCRYPT_MODE;
-    //创建加密器
-    let cipher = crypto.createCipher('AES256|GCM|PKCS7');
-    //初始化加密
-    await cipher.init(mode, symKey, AES.gcmParams);
-    //封装加密所需数据
     let encode = new util.TextEncoder();
-    let a = encode.encodeInto(str);
-    //开始加密
-    let updateOutput = await cipher.update({ data: encode.encodeInto(str) });
-    //拼接
-    let finalOutput = await cipher.doFinal(null);
-    if (finalOutput != null) {
-      AES.gcmParams.authTag = finalOutput;
-    }
-    //转换字符串
-    return StrAndUintUtil.unitArray2String(updateOutput.data);
+    let result = CryptoSyncUtil.gcmEncrypt(encode.encodeInto(str), symKey, 'AES256|GCM|NoPadding');
+    return StrAndUintUtil.unitArray2String(result);
   }
 
   /**
@@ -149,25 +104,15 @@ export class AES {
 
 
   /**
-   * 解密-GCM模式
+   * 解密-GCM模式(入参格式为 IV(12字节)+密文+authTag(16字节))
    * @param str  加密的字符串
    * @param aesKey  AES密钥
    */
   static async decodeGCM(str: string, aesKey: string): Promise<string> {
-    //转换密钥
     let symKey = await CryptoUtil.convertKeyFromStr(aesKey, 'AES256', 256);
-    // 初始化加解密操作环境:开始解密
-    let mode = crypto.CryptoMode.DECRYPT_MODE;
-    //创建解密器
-    let cipher = crypto.createCipher('AES256|GCM|PKCS7');
-    //初始化加密
-    await cipher.init(mode, symKey, AES.gcmParams);
-    //解密
-    let updateOutput = await cipher.update({ data: StrAndUintUtil.stringToByteArray(str, 256) });
-    //判断是否完成
-    let finalOutput = await cipher.doFinal(null);
+    let plain = CryptoSyncUtil.gcmDecrypt(StrAndUintUtil.hex2Uint8Array(str), symKey, 'AES256|GCM|NoPadding');
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
-    return decode.decodeToString(updateOutput.data);
+    return decode.decodeToString(plain);
   }
 
   /**

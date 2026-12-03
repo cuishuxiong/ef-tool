@@ -47,9 +47,10 @@ export class SM2 {
    * 解密
    * @param decodeStr  待解密的字符串
    * @param priKey    SM2私钥
+   * @param isC1C3C2  密文是否为C1C3C2格式(如Java/BouncyCastle生成,带不带04前缀均可),默认false为ASN.1格式
    */
-  static async decode(str: string, priKey: string): Promise<string> {
-    return CryptoUtil.decodeAsym(str, priKey, 'SM2_256', 'SM2_256|SM3', 256);
+  static async decode(str: string, priKey: string, isC1C3C2?: boolean): Promise<string> {
+    return CryptoUtil.decodeAsym(str, priKey, 'SM2_256', 'SM2_256|SM3', 256, isC1C3C2);
   }
 
   /**
@@ -67,9 +68,9 @@ export class SM2 {
    * @param signStr  已签名的字符串
    * @param verifyStr  需要验签的字符串
    * @param pubKey  SM2公钥
-   * @returns 验签结果,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
-  static async verify(signStr: string, verifyStr: string, pubKey: string): Promise<string> {
+  static async verify(signStr: string, verifyStr: string, pubKey: string): Promise<boolean> {
     return CryptoUtil.verify(signStr, verifyStr, pubKey, 'SM2_256', 'SM2_256|SM3', 256);
   }
 

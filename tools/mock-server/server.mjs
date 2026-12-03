@@ -17,7 +17,7 @@ const PORT = portArg > 0 ? Number(process.argv[portArg + 1]) : 18088;
 const ACCOUNT = 'efadmin';
 const PASSWORD = '123456';
 const TOKEN = 'mock-token-eftool-3.0';
-const SAMPLE_PNG = path.resolve(__dirname, '../../entry/src/main/resources/base/media/icon.png');
+const SAMPLE_PNG = path.resolve(__dirname, '../../entry/src/main/resources/base/media/startIcon.png');
 
 const ok = (msg, dataRow = null, dataTable = []) => ({ success: true, msg, code: 200, dataRow, dataTable });
 const fail = (msg, code = 500) => ({ success: false, msg, code, dataRow: null, dataTable: [] });
@@ -99,6 +99,15 @@ const routes = [
     await new Promise((r) => setTimeout(r, Number(m[1])));
     return [200, ok(`延迟${m[1]}ms返回`)];
   }],
+  // ef_crypto 与 Java 互通: fixtures 由 tools/crypto-interop/CryptoInterop.java gen 生成
+  ['GET', /^\/api\/test\/crypto\/fixtures$/, () => {
+    const file = path.resolve(__dirname, 'crypto-fixtures.json');
+    return [200, JSON.parse(fs.readFileSync(file, 'utf8'))];
+  }],
+  ['POST', /^\/api\/test\/crypto\/result$/, (req, body) => {
+    fs.writeFileSync(path.resolve(__dirname, 'crypto-result.json'), JSON.stringify(body, null, 2));
+    return [200, ok('已保存设备端加密结果')];
+  }],
   // 回显: 查看请求头/参数/body
   ['ANY', /^\/api\/test\/echo$/, (req, body, url) => [200, ok('echo', { method: req.method, headers: req.headers, query: Object.fromEntries(url.searchParams), body })]],
 ];
@@ -112,7 +121,11 @@ const server = http.createServer(async (req, res) => {
   let result = fail(`mock未定义的接口: ${req.method} ${url.pathname}`, 404);
   let headers = {};
   if (route) {
-    [status, result, headers = {}] = await route[2](req, body, url, url.pathname.match(route[1]));
+    try {
+      [status, result, headers = {}] = await route[2](req, body, url, url.pathname.match(route[1]));
+    } catch (e) {
+      [status, result, headers] = [500, fail(`mock处理异常: ${e.message}`), {}];
+    }
   }
   const brief = Buffer.isBuffer(result) ? `<binary ${result.length}B>` : JSON.stringify(result)?.slice(0, 160);
   console.log(`${new Date().toISOString().slice(11, 19)} ${req.method} ${url.pathname}${url.search} body=${JSON.stringify(body).slice(0, 160)} -> ${status} ${brief ?? ''}`);

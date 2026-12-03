@@ -122,11 +122,7 @@ class EfRcp {
    * @returns
    */
   private addLogInterceptor(): EfRcp {
-    if (this.cfg.interceptors) {
-      this.cfg.interceptors.push(new RcpLogInterceptor());
-    } else {
-      this.cfg.interceptors = [new RcpLogInterceptor()];
-    }
+    this.putInterceptor(new RcpLogInterceptor());
     return this;
   }
 
@@ -158,11 +154,15 @@ class EfRcp {
    * @returns
    */
   addCustomInterceptors(customInterceptors: rcp.Interceptor[]): EfRcp {
-    if (this.cfg.interceptors) {
-      this.cfg.interceptors.push(...customInterceptors);
-    } else {
-      this.cfg.interceptors = customInterceptors;
-    }
+    customInterceptors.forEach((interceptor) => {
+      if (!this.cfg.interceptors) {
+        this.cfg.interceptors = [];
+      }
+      //同一个拦截器实例只添加一次
+      if (!this.cfg.interceptors.includes(interceptor)) {
+        this.cfg.interceptors.push(interceptor);
+      }
+    });
     return this;
   }
 
@@ -220,11 +220,7 @@ class EfRcp {
    * @returns
    */
   addSysCodeEvent(codeEvent: efRcpConfig.sysCodeEvent): EfRcp {
-    if (this.cfg.interceptors) {
-      this.cfg.interceptors.push(new EfSysCodeInterceptor(codeEvent));
-    } else {
-      this.cfg.interceptors = [new EfSysCodeInterceptor(codeEvent)];
-    }
+    this.putInterceptor(new EfSysCodeInterceptor(codeEvent));
     return this;
   }
 
@@ -234,11 +230,7 @@ class EfRcp {
    * @returns
    */
   addBusinessCodeEvent(businessCodeEvent: efRcpConfig.businessCodeEvent): EfRcp {
-    if (this.cfg.interceptors) {
-      this.cfg.interceptors.push(new EfBusinessCodeInterceptor(businessCodeEvent));
-    } else {
-      this.cfg.interceptors = [new EfBusinessCodeInterceptor(businessCodeEvent)];
-    }
+    this.putInterceptor(new EfBusinessCodeInterceptor(businessCodeEvent));
     return this;
   }
 
@@ -248,11 +240,7 @@ class EfRcp {
    * @returns
    */
   addCodeEvent(codeEvent: efRcpConfig.codeEvent): EfRcp {
-    if (this.cfg.interceptors) {
-      this.cfg.interceptors.push(new EfCodeInterceptor(codeEvent));
-    } else {
-      this.cfg.interceptors = [new EfCodeInterceptor(codeEvent)];
-    }
+    this.putInterceptor(new EfCodeInterceptor(codeEvent));
     return this;
   }
 
@@ -262,11 +250,7 @@ class EfRcp {
    * @returns
    */
   addCryptoEvent(cryptoEvent: efRcpConfig.cryptoEvent): EfRcp {
-    if (this.cfg.interceptors) {
-      this.cfg.interceptors.push(new EfCryptoInterceptor(cryptoEvent));
-    } else {
-      this.cfg.interceptors = [new EfCryptoInterceptor(cryptoEvent)];
-    }
+    this.putInterceptor(new EfCryptoInterceptor(cryptoEvent));
     return this;
   }
 
@@ -304,30 +288,9 @@ class EfRcp {
    * @returns
    */
   setUploadEvent(uploadEvent: efRcpConfig.uploadEvent): EfRcp {
-    if (this.cfg.requestConfiguration && this.cfg.requestConfiguration.tracing) {
-      if (this.cfg.requestConfiguration.tracing.httpEventsHandler) {
-        this.cfg.requestConfiguration.tracing.httpEventsHandler.onUploadProgress =
-          (totalSize: number, transferredSize: number) => {
-            uploadEvent.onUploadProgress(Math.ceil(transferredSize / totalSize * 100));
-          }
-      } else {
-        this.cfg.requestConfiguration.tracing.httpEventsHandler = {
-          onUploadProgress: (totalSize: number, transferredSize: number) => {
-            uploadEvent.onUploadProgress(Math.ceil(transferredSize / totalSize * 100));
-          }
-        }
-      }
-    } else {
-      this.cfg.requestConfiguration = {
-        tracing: {
-          httpEventsHandler: {
-            onUploadProgress: (totalSize: number, transferredSize: number) => {
-              uploadEvent.onUploadProgress(Math.ceil(transferredSize / totalSize * 100));
-            }
-          }
-        }
-      }
-    }
+    this.ensureHttpEventsHandler().onUploadProgress = (totalSize: number, transferredSize: number) => {
+      uploadEvent.onUploadProgress(totalSize > 0 ? Math.min(100, Math.floor(transferredSize / totalSize * 100)) : 0);
+    };
     return this;
   }
 
@@ -337,38 +300,43 @@ class EfRcp {
    * @returns
    */
   setDownLoadEvent(downloadEvent: efRcpConfig.downloadEvent): EfRcp {
-    if (this.cfg.requestConfiguration && this.cfg.requestConfiguration.tracing) {
-      if (this.cfg.requestConfiguration.tracing.httpEventsHandler) {
-        this.cfg.requestConfiguration.tracing.httpEventsHandler.onDownloadProgress =
-          (totalSize: number, transferredSize: number) => {
-            downloadEvent.onDownloadProgress(Math.ceil(transferredSize / totalSize * 100));
-          }
-      } else {
-        this.cfg.requestConfiguration.tracing.httpEventsHandler = {
-          onDownloadProgress: (totalSize: number, transferredSize: number) => {
-            downloadEvent.onDownloadProgress(Math.ceil(transferredSize / totalSize * 100));
-          }
-        }
-      }
-    } else {
-      this.cfg.requestConfiguration = {
-        tracing: {
-          httpEventsHandler: {
-            onDownloadProgress: (totalSize: number, transferredSize: number) => {
-              downloadEvent.onDownloadProgress(Math.ceil(transferredSize / totalSize * 100));
-            }
-          }
-        }
-      }
-    }
+    this.ensureHttpEventsHandler().onDownloadProgress = (totalSize: number, transferredSize: number) => {
+      downloadEvent.onDownloadProgress(totalSize > 0 ? Math.min(100, Math.floor(transferredSize / totalSize * 100)) : 0);
+    };
     return this;
   }
 
   /**
-   * 设置证书
-   * @param securityCfg 证书配置 - efRcpConfig.securityCfg
-   * @returns
+   * 获取(必要时创建)全局的 httpEventsHandler,不会覆盖已有的超时等配置
    */
+  private ensureHttpEventsHandler(): rcp.HttpEventsHandler {
+    if (!this.cfg.requestConfiguration) {
+      this.cfg.requestConfiguration = {};
+    }
+    if (!this.cfg.requestConfiguration.tracing) {
+      this.cfg.requestConfiguration.tracing = {};
+    }
+    if (!this.cfg.requestConfiguration.tracing.httpEventsHandler) {
+      this.cfg.requestConfiguration.tracing.httpEventsHandler = {};
+    }
+    return this.cfg.requestConfiguration.tracing.httpEventsHandler;
+  }
+
+  /**
+   * 添加内置拦截器,同类型的拦截器只保留最后一次添加的(避免重复调用导致拦截器重复执行)
+   */
+  private putInterceptor(interceptor: rcp.Interceptor): void {
+    if (!this.cfg.interceptors) {
+      this.cfg.interceptors = [];
+    }
+    const index = this.cfg.interceptors.findIndex((item) => item.constructor === interceptor.constructor);
+    if (index >= 0) {
+      this.cfg.interceptors[index] = interceptor;
+    } else {
+      this.cfg.interceptors.push(interceptor);
+    }
+  }
+
   addSecurity(securityCfg: efRcpConfig.securityCfg): EfRcp {
     if (this.cfg.requestConfiguration) {
       if (this.cfg.requestConfiguration.security) {
@@ -378,6 +346,8 @@ class EfRcp {
       } else {
         this.cfg.requestConfiguration.security = securityCfg;
       }
+    } else {
+      this.cfg.requestConfiguration = { security: securityCfg };
     }
     return this;
   }

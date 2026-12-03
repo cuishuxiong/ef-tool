@@ -189,10 +189,10 @@ export class RSASync {
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  返回结果编码方式(hex/base64)-默认不传为base64格式
    * @param isPem 秘钥是否为pem格式 - 默认为false
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
   static verify2048PKCS1(signStr: string, verifyStr: string, pubKey: string, keyCoding: buffer.BufferEncoding,
-    dataCoding: buffer.BufferEncoding = 'base64', isPem: boolean = false): string {
+    dataCoding: buffer.BufferEncoding = 'base64', isPem: boolean = false): boolean {
     return CryptoSyncUtil.verify(signStr, verifyStr, pubKey, 'RSA2048', 'RSA2048|PKCS1|SHA256', 2048, keyCoding,
       dataCoding, isPem);
   }
@@ -205,10 +205,10 @@ export class RSASync {
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  返回结果编码方式(hex/base64)-默认不传为base64格式
    * @param isPem 秘钥是否为pem格式 - 默认为false
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
   static verifyPKCS1(signStr: string, verifyStr: string, pubKey: string, keyCoding: buffer.BufferEncoding,
-    dataCoding: buffer.BufferEncoding = 'base64', isPem: boolean = false): string {
+    dataCoding: buffer.BufferEncoding = 'base64', isPem: boolean = false): boolean {
     return CryptoSyncUtil.verify(signStr, verifyStr, pubKey, 'RSA1024', 'RSA1024|PKCS1|SHA256', 1024, keyCoding,
       dataCoding, isPem);
   }

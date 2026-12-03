@@ -17,6 +17,7 @@
 import crypto from '@ohos.security.cryptoFramework';
 import { StrAndUintUtil } from './StrAndUintUtil';
 import { buffer, util } from '@kit.ArkTS';
+import { Base64Util } from '@yunkss/ef_core';
 
 /**
  * @Author csx
@@ -33,7 +34,7 @@ export class CryptoUtil {
    * @returns
    */
   static async convertPubKeyFromStr(publicKey: string, symAlgName: string, keyName: number) {
-    let symKeyBlob: crypto.DataBlob = { data: StrAndUintUtil.stringToByteArray(publicKey, keyName) };
+    let symKeyBlob: crypto.DataBlob = { data: CryptoUtil.asymKey2Uint8Array(publicKey, keyName) };
     let aesGenerator = crypto.createAsyKeyGenerator(symAlgName);
     let symKey = await aesGenerator.convertKey(symKeyBlob, null);
     return symKey;
@@ -46,7 +47,7 @@ export class CryptoUtil {
    * @returns
    */
   static async convertPriKeyFromStr(privateKey: string, symAlgName: string, keyName: number) {
-    let symKeyBlob: crypto.DataBlob = { data: StrAndUintUtil.stringToByteArray(privateKey, keyName) };
+    let symKeyBlob: crypto.DataBlob = { data: CryptoUtil.asymKey2Uint8Array(privateKey, keyName) };
     let aesGenerator = crypto.createAsyKeyGenerator(symAlgName);
     let symKey = await aesGenerator.convertKey(null, symKeyBlob);
     return symKey;
@@ -59,7 +60,7 @@ export class CryptoUtil {
    * @returns
    */
   static async convertKeyFromStr(aesKey: string, symAlgName: string, keyName: number) {
-    let symKeyBlob: crypto.DataBlob = { data: StrAndUintUtil.stringToByteArray(aesKey, keyName) };
+    let symKeyBlob: crypto.DataBlob = { data: StrAndUintUtil.symKey2Uint8Array(aesKey, keyName / 8) };
     let aesGenerator = crypto.createSymKeyGenerator(symAlgName);
     let symKey = await aesGenerator.convertKey(symKeyBlob);
     return symKey;
@@ -70,8 +71,34 @@ export class CryptoUtil {
    * @param ivStr
    * @returns
    */
+  /**
+   * 非对称密钥字符串转字节数组: 16进制(eftool生成的格式) 或 base64
+   */
+  static asymKey2Uint8Array(key: string, keyName: number): Uint8Array {
+    const trimmed = key.trim();
+    if (StrAndUintUtil.isHex(trimmed)) {
+      return StrAndUintUtil.hex2Uint8Array(trimmed);
+    }
+    if (/^[A-Za-z0-9+/\s]+={0,2}$/.test(trimmed)) {
+      return Base64Util.decodeSync(trimmed.replace(/\s/g, ''));
+    }
+    return StrAndUintUtil.stringToByteArray(trimmed, keyName);
+  }
+
+  /**
+   * 密文/签名字符串转字节数组: eftool 输出的密文均为16进制
+   */
+  static cipher2Uint8Array(str: string, keyName: number): Uint8Array {
+    const trimmed = str.trim();
+    if (StrAndUintUtil.isHex(trimmed)) {
+      return StrAndUintUtil.hex2Uint8Array(trimmed);
+    }
+    return StrAndUintUtil.stringToByteArray(trimmed, keyName);
+  }
+
   static genIvParamsSpec(ivStr: string, keyName: number): crypto.IvParamsSpec {
-    let ivBlob: crypto.DataBlob = { data: StrAndUintUtil.stringToByteArray(ivStr, keyName) };
+    //3DES的IV为8字节,AES/SM4为16字节
+    let ivBlob: crypto.DataBlob = { data: StrAndUintUtil.symKey2Uint8Array(ivStr, keyName === 192 ? 8 : 16) };
     let ivParamsSpec: crypto.IvParamsSpec = {
       algName: "IvParamsSpec",
       iv: ivBlob
@@ -182,7 +209,7 @@ export class CryptoUtil {
     //初始化解密
     await cipher.init(mode, symKey, CryptoUtil.genIvParamsSpec(iv, keyName));
     //解密
-    let updateOutput = await cipher.doFinal({ data: StrAndUintUtil.stringToByteArray(str, keyName) });
+    let updateOutput = await cipher.doFinal({ data: CryptoUtil.cipher2Uint8Array(str, keyName) });
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
     return decode.decodeToString(updateOutput.data);
   }
@@ -205,7 +232,7 @@ export class CryptoUtil {
     //初始化解密
     await cipher.init(mode, symKey, null);
     //解密
-    let updateOutput = await cipher.doFinal({ data: StrAndUintUtil.stringToByteArray(str, keyName) });
+    let updateOutput = await cipher.doFinal({ data: CryptoUtil.cipher2Uint8Array(str, keyName) });
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
     return decode.decodeToString(updateOutput.data);
   }
@@ -293,7 +320,7 @@ export class CryptoUtil {
     //分段加密后的数据
     let decryptText = new Uint8Array();
     //待解密的数据
-    let strArray = StrAndUintUtil.stringToByteArray(str, keyName);
+    let strArray = CryptoUtil.cipher2Uint8Array(str, keyName);
     //开始循环解密
     for (let i = 0; i < strArray.length; i += strSplitLen) {
       let updateMessage = strArray.subarray(i, i + strSplitLen);
@@ -317,14 +344,15 @@ export class CryptoUtil {
    * @param symEncryptName  加密规格
    */
   static async decodeAsym(str: string, priKey: string, symAlgName: string, symEncryptName: string,
-    keyName: number): Promise<string> {
+    keyName: number, isC1C3C2?: boolean): Promise<string> {
     //将私钥转换
     let priPair = await CryptoUtil.convertPriKeyFromStr(priKey, symAlgName, keyName);
     //生成解密器
     let encoder = crypto.createCipher(symEncryptName);
     //初始化解密环境
     await encoder.init(crypto.CryptoMode.DECRYPT_MODE, priPair.priKey, null);
-    let cryptoArr = StrAndUintUtil.stringToByteArray(str, keyName);
+    let cryptoArr = isC1C3C2 ? StrAndUintUtil.stringToByteArray(str, keyName, true) :
+    CryptoUtil.cipher2Uint8Array(str, keyName);
     //封装加密所需数据
     let updateOutput = await encoder.doFinal({ data: cryptoArr });
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
@@ -350,7 +378,7 @@ export class CryptoUtil {
     let encode = new util.TextEncoder();
     //签名的字符串
     let input: crypto.DataBlob = { data: encode.encodeInto(str) };
-    await signer.update(input);
+    //注意: sign(input) 已包含本次数据,不能再额外 update,否则签名的是两份数据(2.x的bug,与Java不兼容)
     let sign = await signer.sign(input);
     return StrAndUintUtil.unitArray2String(sign.data);
   }
@@ -362,10 +390,10 @@ export class CryptoUtil {
    * @param pubKey  给定秘钥规格公钥
    * @param symAlgName 秘钥规格
    * @param symEncryptName  加密规格
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
   static async verify(signStr: string, verifyStr: string, pubKey: string, symAlgName: string, symEncryptName: string,
-    keyName: number): Promise<string> {
+    keyName: number): Promise<boolean> {
     //将公钥转换
     let pubPair = await CryptoUtil.convertPubKeyFromStr(pubKey, symAlgName, keyName);
     //验签器
@@ -375,14 +403,8 @@ export class CryptoUtil {
     let encode = new util.TextEncoder();
     //验签的字符串
     let verify: crypto.DataBlob = { data: encode.encodeInto(verifyStr) };
-    await verifyer.update(verify);
-    let sign: crypto.DataBlob = { data: StrAndUintUtil.stringToByteArray(signStr, keyName) };
-    let result = await verifyer.verify(verify, sign);
-    if (result) {
-      return "验签成功,签名正确";
-    } else {
-      return "验签失败,签名不正确";
-    }
+    let sign: crypto.DataBlob = { data: CryptoUtil.cipher2Uint8Array(signStr, keyName) };
+    return await verifyer.verify(verify, sign);
   }
 
   /**

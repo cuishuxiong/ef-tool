@@ -32,7 +32,7 @@ export struct LoadingUtil {
    */
   private dialogControllerProgress: CustomDialogController = new CustomDialogController({
     builder: LoadingDialog({
-      content: this.options.content
+      content: this.options.content ? this.options.content : '正在拼命加载中,请稍后...'
     }),
     autoCancel: false,
     alignment: this.options.alignment != undefined ? this.options.alignment : DialogAlignment.Center,
@@ -60,31 +60,44 @@ export struct LoadingUtil {
     isModal: true
   })
 
+  /**
+   * 弹窗是否已打开(3.0: 防止重复打开 IAQFES)
+   */
+  private opened: boolean = false;
+
+  aboutToAppear(): void {
+    //初始就传入 show:true 时 @Watch 不会触发,这里补一次
+    if (this.options.show) {
+      this.show();
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.close();
+  }
+
   change() {
-    if (!this.options.content) {
-      this.options.content = '正在拼命加载中,请稍后...';
-    }
-    if (this.options.alignment == undefined) {
-      this.options.alignment = DialogAlignment.Center;
-    }
+    //2.x 在这里修改 options 的属性会再次触发 @Watch,导致 show 执行两次;3.0 不再修改入参
     if (this.options.show) {
       this.show();
     } else {
-      this.close()
+      this.close();
     }
   }
 
-  /**
-   * 打开全局加载模态框
-   */
   show() {
+    if (this.opened) {
+      return;
+    }
+    this.opened = true;
     this.dialogControllerProgress.open();
   }
 
-  /**
-   * 关闭全局加载模态框
-   */
   close() {
+    if (!this.opened) {
+      return;
+    }
+    this.opened = false;
     this.dialogControllerProgress.close();
   }
 

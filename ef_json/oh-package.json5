@@ -17,6 +17,7 @@
   "license": "Apache-2.0",
   "homepage": "https://gitee.com/yunkss",
   "dependencies": {
-    "@yunkss/ef_core": "2.0.0"
+    "@yunkss/ef_core": "2.0.0",
+    "class-transformer": "^0.5.1"
   }
 }

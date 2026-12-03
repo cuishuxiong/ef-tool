@@ -14,6 +14,7 @@
  limitations under the License.
  */
 import { rcp } from '@kit.RemoteCommunicationKit';
+import { RcpResponseUtil } from './RcpResponseUtil';
 import { EfRcpError } from './EfRcpError';
 import { efRcpConfig } from './efRcpConfig';
 import { BusinessError } from '@kit.BasicServicesKit';
@@ -52,15 +53,10 @@ export class EfBusinessCodeInterceptor implements rcp.Interceptor {
           let code = this.businessCodeEventListener.businessCodeName;
           //如果有业务异常编码code
           if (code) {
-            //转换为json字符串
-            let resultStr = response.toString();
-            if (resultStr) {
-              //提取code对应的json
-              let jsonFragment = this.extractJsonFragment(resultStr, code);
-              if (jsonFragment) {
-                //提取code对应的值
-                let codeValue = this.getValueFromJsonFragment(jsonFragment, code);
-                //传递给回调事件
+            //仅解析文本类响应,支持字符串/数字/布尔类型的业务编码以及 a.b 形式的路径
+            if (RcpResponseUtil.isTextResponse(response)) {
+              let codeValue = RcpResponseUtil.extractValue(RcpResponseUtil.getText(response), code);
+              if (codeValue !== undefined) {
                 this.businessCodeEventListener.listener(codeValue);
               }
             }
@@ -80,37 +76,6 @@ export class EfBusinessCodeInterceptor implements rcp.Interceptor {
       let b = error as BusinessError;
       //抛出
       return Promise.reject(b);
-    }
-  }
-
-  /**
-   * 使用正则表达式提取 JSON 片段
-   * @param jsonStr  待提取的json字符串
-   * @param key  传入的key
-   * @returns
-   */
-  extractJsonFragment(jsonStr: string, key: string): string | null {
-    // 构建正则表达式来匹配指定的键及其值
-    // 使用非贪婪匹配来处理可能的嵌套情况
-    const regex = new RegExp(`"${key}":\\s*"([^"]*)"`, 's');
-    const match = jsonStr.match(regex);
-    return match ? match[0] : null;
-  }
-
-  /**
-   * 解析 JSON 片段并提取值
-   * @param jsonFragment 提取的json片段
-   * @param key  待提取的key
-   * @returns
-   */
-  getValueFromJsonFragment(jsonFragment: string, key: string): Object | null {
-    try {
-      // 因为 jsonFragment 可能是键值对的一部分，需要添加大括号来形成合法的 JSON
-      const fragmentObject: Record<string, Object> = JSON.parse(`{${jsonFragment}}`);
-      return fragmentObject[key];
-    } catch (error) {
-      console.error('提起json的key错误:', error);
-      return null;
     }
   }
 }

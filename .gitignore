@@ -11,3 +11,6 @@
 **/.test
 oh-package-lock.json5
 build-profile.json5
+# 互通测试生成的临时密钥和结果
+tools/mock-server/crypto-fixtures.json
+tools/mock-server/crypto-result.json

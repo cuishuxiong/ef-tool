@@ -140,9 +140,9 @@ export class RSA {
    * @param signStr  已签名的字符串
    * @param verifyStr  需要验签的字符串
    * @param pubKey  2048位RSA公钥
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
-  static async verify2048PKCS1(signStr: string, verifyStr: string, pubKey: string): Promise<string> {
+  static async verify2048PKCS1(signStr: string, verifyStr: string, pubKey: string): Promise<boolean> {
     return CryptoUtil.verify(signStr, verifyStr, pubKey, 'RSA2048', 'RSA2048|PKCS1|SHA256', 2048);
   }
 
@@ -151,9 +151,9 @@ export class RSA {
    * @param signStr  已签名的字符串
    * @param verifyStr  需要验签的字符串
    * @param pubKey  RSA公钥
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
-  static async verifyPKCS1(signStr: string, verifyStr: string, pubKey: string): Promise<string> {
+  static async verifyPKCS1(signStr: string, verifyStr: string, pubKey: string): Promise<boolean> {
     return CryptoUtil.verify(signStr, verifyStr, pubKey, 'RSA1024', 'RSA1024|PKCS1|SHA256', 1024);
   }
 

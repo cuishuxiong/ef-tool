@@ -15,20 +15,23 @@
  */
 
 import { rcp } from '@kit.RemoteCommunicationKit';
-import { efRcp } from './EfRcp';
-import { efRcpConfig } from './efRcpConfig';
 import { JSON } from '@kit.ArkTS';
 import fs from '@ohos.file.fs';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { ClassConstructor } from 'class-transformer';
+import { EfContext } from '@yunkss/ef_core';
+import { efRcp } from './EfRcp';
+import { efRcpConfig } from './efRcpConfig';
 import { RcpLoadingUtil } from '../ui/RcpLoadingUtil';
 import { RcpImgLayout, RcpLoadingShape } from '../ui/rcpLoading';
-import { CacheUtil, StringBuilder, EfContext } from '@yunkss/ef_core';
-import { common } from '@kit.AbilityKit';
-import { fileUri } from '@kit.CoreFileKit';
-import { BusinessError } from '@kit.BasicServicesKit';
 import { EfRcpError } from './EfRcpError';
 import { EfRcpResponse } from './EfRcpResponse';
-import { plainToClass, plainToInstance, ClassConstructor } from 'class-transformer';
-import { JSONUtil } from '@yunkss/ef_json';
+import { RcpResponseUtil } from './RcpResponseUtil';
+
+/**
+ * 自定义的响应处理(用于下载等场景)
+ */
+type ResponseHandler<E> = (response: rcp.Response) => EfRcpResponse<E>;
 
 /**
  * @Author csx
@@ -38,11 +41,22 @@ import { JSONUtil } from '@yunkss/ef_json';
  */
 export class EfRcpClientApi {
   /**
+   * 进行中的请求,用于 cancel
+   */
+  private static pending: Map<string, rcp.Request> = new Map();
+  /**
+   * request.id -> 构建时的url(相对地址时 request.url 在发送前不可读取)
+   */
+  private static rawUrls: Map<string, string> = new Map();
+
+  /**
    * 构建请求的header
    * @param headers 传入的自定义header
+   * @param defaultContentType 未指定content-type时使用的默认值,传空字符串表示不发送content-type(如下载)
    * @returns 拼接完公共系列全部完整header
    */
-  private static buildHeaders(headers?: Record<string, string>): rcp.RequestHeaders {
+  private static buildHeaders(headers?: Record<string, string>, defaultContentType: string = 'application/json'):
+    rcp.RequestHeaders {
     //需要添加的header对象
     let addHead: rcp.RequestHeaders = {};
     //是否需要拼接token
@@ -67,29 +81,41 @@ export class EfRcpClientApi {
         addHead[row[0]] = row[1];
       });
     }
-    if (!addHead["content-type"]) {
-      addHead['content-type'] = "application/json";
+    //表单类请求使用调用方指定的content-type,未指定则由rcp根据请求体自动生成(multipart需要boundary)
+    if (headers && EfRcpClientApi.hasHeader(headers, 'content-type')) {
+      return addHead;
     }
-    return addHead;
+    if (defaultContentType) {
+      addHead['content-type'] = defaultContentType;
+      return addHead;
+    }
+    //去掉全局的content-type,由rcp根据请求体生成
+    let result: rcp.RequestHeaders = {};
+    Object.entries(addHead).forEach((row) => {
+      if (row[0].toLowerCase() !== 'content-type') {
+        result[row[0]] = row[1];
+      }
+    });
+    return result;
+  }
+
+  private static hasHeader(headers: Record<string, string>, name: string): boolean {
+    return Object.keys(headers).some((key) => key.toLowerCase() === name);
   }
 
   /**
    * 构建请求的cookies
-   * @param headers 传入的自定义cookies
+   * @param cookies 传入的自定义cookies
    * @returns 拼接完公共系列全部完整cookies
    */
   private static buildCookies(cookies?: Record<string, string>): rcp.RequestCookies {
-    //需要添加的header对象
     let addCookie: rcp.RequestCookies = {};
-    //获取全局header配置
     let cfg = efRcp.builder().configuration;
-    //如果配置中有headers
     if (cfg && cfg.cookies) {
       Object.entries(cfg.cookies).forEach((row) => {
         addCookie[row[0]] = row[1];
       });
     }
-    //是否有传入header
     if (cookies) {
       Object.entries(cookies).forEach((row) => {
         addCookie[row[0]] = row[1];
@@ -101,7 +127,6 @@ export class EfRcpClientApi {
   /**
    * 构建当前请求的证书配置
    * @param security 当前请求证书配置
-   * @returns
    */
   private static buildSecurity(security: efRcpConfig.securityCfg): rcp.SecurityConfiguration {
     let securityCfg: rcp.SecurityConfiguration = {
@@ -113,134 +138,153 @@ export class EfRcpClientApi {
   }
 
   /**
-   * 构建请求对象
-   * @param url 请求url
-   * @param method 请求方式
-   * @param headers 请求头
-   * @param cookies 自定义cookie
-   * @param isSecurity 是否开启证书加密
-   * @param loadingTxt 是否覆写loading文本
-   * @param loading 是否开启全局加载框
-   * @param loadingColor loading加载框的背景颜色 默认为 #aa000000
-   * @returns
+   * 将参数转换为URL查询字符串并拼接到url上
+   * @param url 原始url
+   * @param query 参数
    */
-  private static async buildRequest(url: string, method: string, headers?: Record<string, string>,
-    cookies?: Record<string, string>, loadingTxt?: string, baseURL?: string, loading?: boolean,
-    loadingColor?: string): Promise<rcp.Request> {
-    //是否开启全局loading
-    if (loading ? loading : loading == false ? loading : efRcpConfig.loading.enable) {
-      await RcpLoadingUtil.showLoading({
-        content: loadingTxt ? loadingTxt : efRcpConfig.loading.content,
-        imgLayout: RcpImgLayout.TOP,
-        layoutShape: RcpLoadingShape.SQUARE,
-        winBgColor: loadingColor ? loadingColor : '#aa000000'
-      });
+  private static appendParams(url: string, query?: Record<string, Object>): string {
+    if (!query) {
+      return url;
     }
-    //创建请求
-    if (baseURL) {
-      url = baseURL + url
+    const parts: string[] = [];
+    Object.entries(query).forEach((row) => {
+      if (row[1] === undefined || row[1] === null) {
+        return;
+      }
+      parts.push(encodeURIComponent(row[0]) + '=' + encodeURIComponent(String(row[1])));
+    });
+    if (parts.length === 0) {
+      return url;
     }
-    let request = new rcp.Request(url, method, EfRcpClientApi.buildHeaders(headers), undefined,
-      EfRcpClientApi.buildCookies(cookies));
-    //返回
+    return url + (url.includes('?') ? '&' : '?') + parts.join('&');
+  }
+
+  /**
+   * 构建请求对象
+   * @param param 请求公共入参
+   * @param method 请求方式
+   * @param url 最终请求地址(未拼接baseURL)
+   * @param defaultContentType 默认content-type
+   */
+  private static buildRequest(param: efRcpConfig.commonParams, method: string, url: string,
+    defaultContentType: string = 'application/json'): rcp.Request {
+    if (param.baseURL) {
+      url = param.baseURL + url;
+    }
+    const request = new rcp.Request(url, method as rcp.HttpMethod,
+      EfRcpClientApi.buildHeaders(param.headers, defaultContentType), undefined,
+      EfRcpClientApi.buildCookies(param.cookies));
+    EfRcpClientApi.rawUrls.set(request.id, url);
     return request;
   }
 
   /**
-   * 构建响应对象
-   * @param request  请求
-   * @param isSecurity 是否开启证书校验
-   * @param loading 是否临时控制Loading
-   * @returns
+   * 是否需要显示loading,单次请求的设置优先于全局设置
    */
-  private static async buildResponse<E>(request: rcp.Request, cls?: ClassConstructor<E>,
-    securityCfg?: efRcpConfig.securityCfg, loading?: boolean): Promise<EfRcpResponse<E>> {
+  private static needLoading(loading?: boolean): boolean {
+    return loading === undefined || loading === null ? efRcpConfig.loading.enable : loading;
+  }
+
+  /**
+   * 将请求级配置合并到request上
+   */
+  private static ensureConfiguration(request: rcp.Request): rcp.Configuration {
+    if (!request.configuration) {
+      request.configuration = {};
+    }
+    return request.configuration;
+  }
+
+  private static toPercent(totalSize: number, transferredSize: number): number {
+    if (!totalSize || totalSize <= 0) {
+      return 0;
+    }
+    return Math.min(100, Math.floor(transferredSize / totalSize * 100));
+  }
+
+  /**
+   * 将异常转换为EfRcpError
+   */
+  private static toEfRcpError(e: Object): EfRcpError {
+    if (e instanceof EfRcpError) {
+      return e;
+    }
+    let b = e as BusinessError<Object>;
+    let message = b.message;
+    if (b.data && typeof b.data === 'string') {
+      message = b.data as string;
+    }
+    return new EfRcpError(b.code ?? -1, b.name ?? 'efRcp请求异常', message ?? JSON.stringify(e), b.stack);
+  }
+
+  /**
+   * 发送请求并构建响应对象,异常不会抛出,统一通过返回值的 error 字段返回
+   * @param request 请求
+   * @param param 请求公共入参(loading相关)
+   * @param cls 需要转换的类
+   * @param securityCfg 本次请求的证书配置
+   * @param handler 自定义响应处理
+   */
+  private static async execute<E>(request: rcp.Request, param: efRcpConfig.commonParams,
+    cls?: ClassConstructor<E>, securityCfg?: efRcpConfig.securityCfg,
+    handler?: ResponseHandler<E>): Promise<EfRcpResponse<E>> {
+    const showLoading = EfRcpClientApi.needLoading(param.loading);
+    const key = EfRcpClientApi.rawUrls.get(request.id) ?? request.id;
+    EfRcpClientApi.rawUrls.delete(request.id);
     try {
+      if (showLoading) {
+        await RcpLoadingUtil.showLoading({
+          content: param.loadingTxt ? param.loadingTxt : efRcpConfig.loading.content,
+          imgLayout: RcpImgLayout.TOP,
+          layoutShape: RcpLoadingShape.SQUARE,
+          winBgColor: param.loadingColor ? param.loadingColor : '#aa000000'
+        });
+      }
       //是否针对当前请求开启证书加密
       if (securityCfg) {
-        if (request.configuration) {
-          if (securityCfg) {
-            request.configuration.security = EfRcpClientApi.buildSecurity(securityCfg)
-          }
-        } else {
-          if (securityCfg) {
-            request.configuration = {
-              security: EfRcpClientApi.buildSecurity(securityCfg)
-            }
-          }
-        }
+        EfRcpClientApi.ensureConfiguration(request).security = EfRcpClientApi.buildSecurity(securityCfg);
       }
+      EfRcpClientApi.pending.set(key, request);
       //发送请求
-      let response = await efRcp.builder().fetch(request);
-      if (loading ? loading : loading == false ? loading : efRcpConfig.loading.enable) {
-        //关闭loading
-        await RcpLoadingUtil.closeLoading();
+      const response = await efRcp.builder().fetch(request);
+      if (handler) {
+        return handler(response);
       }
-      //此处需要处理如果返回的data为null则页面端无任何提示
-      let result = response.toJSON();
-      if (result) {
-        //response.toJSON后的数据为Object类型，此处考虑转换为E类型
-        if (cls) {
-          let clsObj = plainToInstance(cls, response.toJSON())
-          return { data: clsObj };
-        } else {
-          return { data: result as E };
-        }
-      } else {
-        //此处新增如果是非字符串类型则直接返回
-        if (response.statusCode == 200) {
-          return { data: response.body as E };
-        }
-
-        let errStr = 'efRcp解析【' + request.method + '】结果异常~';
-        //此处优化为调用者传入是否直接返回对应的字符串信息
-        if (efRcpConfig.isConvertError) {
-          errStr = response.toString() as string;
-        }
-        return { error: new EfRcpError(response.statusCode, request.method + '请求异常提醒', errStr) };
-      }
+      return RcpResponseUtil.toEfResponse<E>(response, request.method, cls);
     } catch (e) {
-      if (loading ? loading : loading == false ? loading : efRcpConfig.loading.enable) {
-        //关闭loading
+      return { error: EfRcpClientApi.toEfRcpError(e as Object) };
+    } finally {
+      EfRcpClientApi.pending.delete(key);
+      if (showLoading) {
         await RcpLoadingUtil.closeLoading();
       }
-      //此处进行实例化操作后，接口调用处可使用内部封装的一系列方法
-      if (e instanceof EfRcpError) {
-        let efRcpError = new EfRcpError(e.code, e.name, e.message, e.stack);
-        //抛出
-        return Promise.reject(efRcpError);
-      }
-      let b = e as BusinessError<Object>;
-      if (b.data) {
-        b.message = b.data as string;
-      }
-      let efRcpError = new EfRcpError(b.code, b.name, b.message, b.stack);
-      //抛出
-      return Promise.reject({ error: efRcpError });
     }
   }
 
   /**
-   * 将json对象转换为字符串
-   * @param query
-   * @returns
+   * 设置JSON请求体:字符串/ArrayBuffer/表单对象原样传递,其余对象序列化为JSON
    */
-  private static buildParams(query: Record<string, Object>): string {
-    // 最后结果
-    let params = new StringBuilder();
-    // 拼接问号
-    params.append("?");
-    // 获取参数数组
-    const entries = Object.entries(query);
-    // 循环参数
-    entries.forEach((row, index) => {
-      params.append(row[0] + '=' + row[1]);
-      // 如果不是最后一个参数，拼接 &
-      if (index < entries.length - 1) {
-        params.append('&');
-      }
-    });
-    return params.toString();
+  private static setJsonContent(request: rcp.Request, query?: Object): void {
+    if (query === undefined || query === null) {
+      return;
+    }
+    if (typeof query === 'string' || query instanceof ArrayBuffer || query instanceof rcp.Form ||
+      query instanceof rcp.MultipartForm) {
+      request.content = query as rcp.RequestContent;
+      return;
+    }
+    request.content = JSON.stringify(query);
+  }
+
+  /**
+   * 处理 isParams / params 后的最终url
+   */
+  private static resolveUrl(param: efRcpConfig.requestBaseParams): string {
+    let url = EfRcpClientApi.appendParams(param.url, param.params);
+    if (param.isParams === true) {
+      url = EfRcpClientApi.appendParams(url, param.query as Record<string, Object>);
+    }
+    return url;
   }
 
   /**
@@ -252,34 +296,11 @@ export class EfRcpClientApi {
    */
   async post<E>(postParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try {
-      //说明是params方式需要拼接到url
-      if (postParam.isParams && postParam.isParams === true) {
-        postParam.url += EfRcpClientApi.buildParams(postParam.query);
-      }
-      //构建request
-      let request = await EfRcpClientApi.buildRequest(postParam.url, 'POST', postParam.headers, postParam.cookies,
-        postParam.loadingTxt, postParam.baseURL, postParam.loading, postParam.loadingColor);
-      if (!postParam.isParams) {
-        //此处优化非字符串类型不做处理
-        try {
-          if (JSONUtil.isJSONString(postParam.query) || JSONUtil.isJSONStringArray(postParam.query)) {
-            //转换请求参数
-            let jsonStr = JSON.stringify(postParam.query);
-            //传入请求参数
-            request.content = jsonStr;
-          } else {
-            request.content = postParam.query
-          }
-        } catch (e) {
-          request.content = postParam.query
-        }
-      }
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, postParam.loading);
-    } catch (e) {
-      return e;
+    const request = EfRcpClientApi.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam));
+    if (postParam.isParams !== true) {
+      EfRcpClientApi.setJsonContent(request, postParam.query);
     }
+    return EfRcpClientApi.execute<E>(request, postParam, cls, securityCfg);
   }
 
   /**
@@ -291,37 +312,16 @@ export class EfRcpClientApi {
    */
   async postForm<E>(postParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try {
-      //说明是params方式需要拼接到url
-      if (postParam.isParams && postParam.isParams === true) {
-        postParam.url += EfRcpClientApi.buildParams(postParam.query);
-      }
-      //更改请求方式
-      if (postParam.headers && !postParam.headers['content-type']) {
-        postParam.headers['content-type'] = "application/x-www-form-urlencoded";
-      } else {
-        postParam.headers = {
-          'content-type': 'application/x-www-form-urlencoded'
-        }
-      }
-      //构建request
-      let request = await EfRcpClientApi.buildRequest(postParam.url, 'POST', postParam.headers, postParam.cookies,
-        postParam.loadingTxt, postParam.baseURL, postParam.loading, postParam.loadingColor);
-      if (!postParam.isParams) {
-        //转换请求参数
-        let form = new rcp.Form(postParam.query as rcp.FormFields);
-        //设置请求内容
-        request.content = form;
-      }
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, postParam.loading);
-    } catch (e) {
-      return e;
+    const request = EfRcpClientApi.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam),
+      'application/x-www-form-urlencoded');
+    if (postParam.isParams !== true && postParam.query) {
+      request.content = new rcp.Form(postParam.query as rcp.FormFields);
     }
+    return EfRcpClientApi.execute<E>(request, postParam, cls, securityCfg);
   }
 
   /**
-   * post请求 - 普通表单-可附带附件
+   * post请求 - multipart表单,可附带附件
    * @param postParam post请求入参,详见efRcpConfig.requestBaseParams
    * @param cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错
    * @param securityCfg 本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
@@ -329,35 +329,14 @@ export class EfRcpClientApi {
    */
   async postMultipartForm<E>(postParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try {
-      //说明是params方式需要拼接到url
-      if (postParam.isParams && postParam.isParams === true) {
-        postParam.url += EfRcpClientApi.buildParams(postParam.query);
-      }
-      //更改请求方式
-      if (postParam.headers && !postParam.headers['content-type']) {
-        postParam.headers['content-type'] = "application/x-www-form-urlencoded";
-      } else {
-        postParam.headers = {
-          'content-type': 'application/x-www-form-urlencoded'
-        }
-      }
-      //构建request
-      let request = await EfRcpClientApi.buildRequest(postParam.url, 'POST', postParam.headers, postParam.cookies,
-        postParam.loadingTxt, postParam.baseURL, postParam.loading, postParam.loadingColor);
-      if (!postParam.isParams) {
-        //转换请求参数
-        let form = new rcp.MultipartForm(postParam.query as rcp.MultipartFormFields);
-        //设置请求内容
-        request.content = form;
-      }
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, postParam.loading);
-    } catch (e) {
-      return e;
+    //rcp会在content-type后自动追加boundary
+    const request = EfRcpClientApi.buildRequest(postParam, 'POST', EfRcpClientApi.resolveUrl(postParam),
+      'multipart/form-data');
+    if (postParam.isParams !== true && postParam.query) {
+      request.content = new rcp.MultipartForm(postParam.query as rcp.MultipartFormFields);
     }
+    return EfRcpClientApi.execute<E>(request, postParam, cls, securityCfg);
   }
-
 
   /**
    * get请求
@@ -368,20 +347,8 @@ export class EfRcpClientApi {
    */
   async get<E>(getParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try {
-      //支持传入record入参，转换成拼接url
-      if (getParam.isParams && getParam.isParams === true) {
-        getParam.url += EfRcpClientApi.buildParams(getParam.query);
-      }
-      //创建请求
-      let request =
-        await EfRcpClientApi.buildRequest(getParam.url, 'GET', getParam.headers, getParam.cookies, getParam.loadingTxt,
-          getParam.baseURL, getParam.loading, getParam.loadingColor);
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, getParam.loading);
-    } catch (e) {
-      return e;
-    }
+    const request = EfRcpClientApi.buildRequest(getParam, 'GET', EfRcpClientApi.resolveUrl(getParam));
+    return EfRcpClientApi.execute<E>(request, getParam, cls, securityCfg);
   }
 
   /**
@@ -393,19 +360,11 @@ export class EfRcpClientApi {
    */
   async put<E>(putParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try { //转换请求参数
-      let jsonStr = JSON.stringify(putParam.query);
-      //构建request
-      let request =
-        await EfRcpClientApi.buildRequest(putParam.url, 'PUT', putParam.headers, putParam.cookies, putParam.loadingTxt,
-          putParam.baseURL, putParam.loading, putParam.loadingColor);
-      //传入请求参数
-      request.content = jsonStr;
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, putParam.loading);
-    } catch (e) {
-      return e;
+    const request = EfRcpClientApi.buildRequest(putParam, 'PUT', EfRcpClientApi.resolveUrl(putParam));
+    if (putParam.isParams !== true) {
+      EfRcpClientApi.setJsonContent(request, putParam.query);
     }
+    return EfRcpClientApi.execute<E>(request, putParam, cls, securityCfg);
   }
 
   /**
@@ -417,92 +376,63 @@ export class EfRcpClientApi {
    */
   async putForm<E>(putParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try {
-      //说明是params方式需要拼接到url
-      if (putParam.isParams && putParam.isParams === true) {
-        putParam.url += EfRcpClientApi.buildParams(putParam.query);
-      }
-      //更改请求方式
-      if (putParam.headers && !putParam.headers['content-type']) {
-        putParam.headers['content-type'] = "application/x-www-form-urlencoded";
-      } else {
-        putParam.headers = {
-          'content-type': 'application/x-www-form-urlencoded'
-        }
-      }
-      //构建request
-      let request = await EfRcpClientApi.buildRequest(putParam.url, 'PUT', putParam.headers, putParam.cookies,
-        putParam.loadingTxt, putParam.baseURL, putParam.loading, putParam.loadingColor);
-      if (!putParam.isParams) {
-        //转换请求参数
-        let form = new rcp.Form(putParam.query as rcp.FormFields);
-        //设置请求内容
-        request.content = form;
-      }
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, putParam.loading);
-    } catch (e) {
-      return e;
+    const request = EfRcpClientApi.buildRequest(putParam, 'PUT', EfRcpClientApi.resolveUrl(putParam),
+      'application/x-www-form-urlencoded');
+    if (putParam.isParams !== true && putParam.query) {
+      request.content = new rcp.Form(putParam.query as rcp.FormFields);
     }
+    return EfRcpClientApi.execute<E>(request, putParam, cls, securityCfg);
   }
 
   /**
    * delete请求
-   * @param deleteParam delete请求入参,详见efRcpConfig.commonParams
+   * @param deleteParam delete请求入参,详见efRcpConfig.deleteParams
    * @param cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错
    * @param securityCfg 本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
    * @returns 响应结果
    */
   async delete<E>(deleteParam: efRcpConfig.deleteParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try { //创建请求
-      let request =
-        await EfRcpClientApi.buildRequest(deleteParam.url, 'DELETE', deleteParam.headers, deleteParam.cookies,
-          deleteParam.loadingTxt, deleteParam.baseURL, deleteParam.loading, deleteParam.loadingColor);
-      //判断是否body传参
-      if (deleteParam.query) {
-        request.content = JSON.stringify(deleteParam.query);
-      }
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, deleteParam.loading);
-    } catch (e) {
-      return e;
+    const request = EfRcpClientApi.buildRequest(deleteParam, 'DELETE', deleteParam.url);
+    //判断是否body传参,空对象不发送请求体
+    if (deleteParam.query && Object.keys(deleteParam.query as object).length > 0) {
+      EfRcpClientApi.setJsonContent(request, deleteParam.query);
     }
+    return EfRcpClientApi.execute<E>(request, deleteParam, cls, securityCfg);
   }
 
   /**
    * patch请求
-   * @param patchParam  patch请求所需参数,详见efRcpConfig.commonParams
+   * @param patchParam  patch请求所需参数,详见efRcpConfig.requestBaseParams
    * @param cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错
    * @param securityCfg  本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
    * @returns 响应结果
    */
   async patch<E>(patchParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try { //转换请求参数
-      let jsonStr = JSON.stringify(patchParam.query);
-      //构建request
-      let request =
-        await EfRcpClientApi.buildRequest(patchParam.url, 'PATCH', patchParam.headers, patchParam.cookies,
-          patchParam.loadingTxt, patchParam.baseURL, patchParam.loading, patchParam.loadingColor);
-      //传入请求参数
-      request.content = jsonStr;
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, patchParam.loading);
-    } catch (e) {
-      return e;
+    const request = EfRcpClientApi.buildRequest(patchParam, 'PATCH', EfRcpClientApi.resolveUrl(patchParam));
+    if (patchParam.isParams !== true) {
+      EfRcpClientApi.setJsonContent(request, patchParam.query);
     }
+    return EfRcpClientApi.execute<E>(request, patchParam, cls, securityCfg);
   }
 
   /**
    * 取消请求
-   * @param url  待取消的URL
+   * @param url 待取消的完整URL(包含baseURL和参数)
    */
   async cancel(url: string) {
-    //获取请求
-    let request = CacheUtil.get<rcp.Request>(url);
+    let request = EfRcpClientApi.pending.get(url);
+    if (!request) {
+      //兼容传入不带baseURL的地址
+      for (const entry of EfRcpClientApi.pending.entries()) {
+        if (entry[0].endsWith(url) || url.endsWith(entry[0])) {
+          request = entry[1];
+          break;
+        }
+      }
+    }
     if (request) {
-      //取消请求
       efRcp.builder().cancel(request);
     }
   }
@@ -516,186 +446,139 @@ export class EfRcpClientApi {
    */
   async uploadFile<E>(uploadParam: efRcpConfig.uploadParams, cls?: ClassConstructor<E>,
     securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>> {
-    try { //更改请求方式
-      if (uploadParam.headers && !uploadParam.headers['content-type']) {
-        uploadParam.headers['content-type'] = "multipart/form-data";
-      } else {
-        uploadParam.headers = {
-          'content-type': 'multipart/form-data'
-        }
-      }
-      //拼接上传对象
-      let multipart = new rcp.MultipartForm(uploadParam.fileInfo);
-      //创建请求
-      let request = await EfRcpClientApi.buildRequest(uploadParam.url, 'POST', uploadParam.headers, uploadParam.cookies,
-        uploadParam.loadingTxt, uploadParam.baseURL, uploadParam.loading, uploadParam.loadingColor);
-      //设置参数
-      request.content = multipart;
-      //是否需要断点续传
-      if (uploadParam.transferRange && (uploadParam.transferRange.from || uploadParam.transferRange.to)) {
-        request.transferRange = { from: uploadParam.transferRange.from, to: uploadParam.transferRange.to };
-      }
-      //构建响应
-      return await EfRcpClientApi.buildResponse<E>(request, cls, securityCfg, uploadParam.loading);
-    } catch (e) {
-      return e;
+    //rcp会在content-type后自动追加boundary
+    const request = EfRcpClientApi.buildRequest(uploadParam, 'POST', uploadParam.url, 'multipart/form-data');
+    request.content = new rcp.MultipartForm(uploadParam.fileInfo);
+    //是否需要断点续传
+    if (uploadParam.transferRange && (uploadParam.transferRange.from || uploadParam.transferRange.to)) {
+      request.transferRange = { from: uploadParam.transferRange.from, to: uploadParam.transferRange.to };
     }
-  }
-
-  /**
-   * 下载文件 - 保存路径方式 - 外部调用方式与downloadStream一致
-   * @param downloadParam 下载请求入参,详见efRcpConfig.downloadParams
-   * @param cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错
-   * @returns
-   */
-  async downloadFile<E>(downloadParam: efRcpConfig.downloadParams,
-    cls?: ClassConstructor<E>): Promise<EfRcpResponse<E>> {
-    try {
-      //根路径
-      let filesDir = EfContext.getAbilityContext().filesDir;
-      //获取文件全路径
-      let filePath = filesDir + "/" + downloadParam.fileName;
-      //获取文件名
-      let fName = new fileUri.FileUri(filePath).name;
-      //获取文件路径
-      let path = filePath.replace(fName, "");
-      //判断是否存在
-      let isExists = fs.accessSync(filePath);
-      //如果已存在则删除
-      if (isExists) {
-        fs.unlinkSync(filePath);
-      } else {
-        //创建
-        if (path != filesDir + "/") {
-          fs.mkdirSync(path, true);
+    //单次请求的进度回调
+    const onProgress = uploadParam.onProgress;
+    if (onProgress) {
+      EfRcpClientApi.ensureConfiguration(request).tracing = {
+        httpEventsHandler: {
+          onUploadProgress: (totalSize: number, transferredSize: number) => {
+            onProgress(EfRcpClientApi.toPercent(totalSize, transferredSize), totalSize, transferredSize);
+          }
         }
-      }
-      //下载对象
-      let downloadToFile: rcp.DownloadToFile = {
-        kind: 'file',
-        file: filePath
       };
-      //是否开启全局loading
-      if (downloadParam.loading ? downloadParam.loading :
-        downloadParam.loading == false ? downloadParam.loading : efRcpConfig.loading.enable) {
-        await RcpLoadingUtil.showLoading({
-          content: downloadParam.loadingTxt ? downloadParam.loadingTxt : efRcpConfig.loading.content,
-          imgLayout: RcpImgLayout.TOP,
-          layoutShape: RcpLoadingShape.SQUARE,
-          winBgColor: downloadParam.loadingColor ? downloadParam.loadingColor : '#aa000000'
-        });
+    }
+    return EfRcpClientApi.execute<E>(request, uploadParam, cls, securityCfg);
+  }
+
+  /**
+   * 获取下载文件的保存路径,并准备好目录(已存在的同名文件会被删除)
+   */
+  private static prepareDownloadPath(downloadParam: efRcpConfig.downloadParams): string {
+    let filePath = downloadParam.filePath;
+    if (!filePath) {
+      if (!downloadParam.fileName) {
+        throw new EfRcpError(12307, '下载参数异常', 'downloadParams的fileName和filePath不能同时为空~');
       }
-      if (downloadParam.baseURL) {
-        downloadParam.url = downloadParam.baseURL + downloadParam.url;
-      }
-      let response = await efRcp.builder().downloadToFile(downloadParam.url, downloadToFile)
-      if (downloadParam.loading ? downloadParam.loading :
-        downloadParam.loading == false ? downloadParam.loading : efRcpConfig.loading.enable) {
-        //关闭loading
-        await RcpLoadingUtil.closeLoading();
-      }
-      //此处需要处理如果返回的data为null则页面端无任何提示
-      let result = response.toJSON();
-      if (result) {
-        //response.toJSON后的数据为Object类型，此处考虑转换为E类型
-        if (cls) {
-          let clsObj = plainToInstance(cls, response.toJSON())
-          return { data: clsObj };
-        } else {
-          return { data: result as E };
+      filePath = EfContext.getAbilityContext().filesDir + '/' + downloadParam.fileName;
+    }
+    const dir = filePath.substring(0, filePath.lastIndexOf('/'));
+    if (dir && !fs.accessSync(dir)) {
+      fs.mkdirSync(dir, true);
+    }
+    if (fs.accessSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    return filePath;
+  }
+
+  /**
+   * 构建下载请求(携带token、公共header、证书、进度回调)
+   */
+  private static buildDownloadRequest(downloadParam: efRcpConfig.downloadParams,
+    destination: rcp.ResponseBodyDestination): rcp.Request {
+    //下载请求不强制content-type
+    const request = EfRcpClientApi.buildRequest(downloadParam, 'GET', downloadParam.url, '');
+    request.destination = destination;
+    const onProgress = downloadParam.onProgress;
+    if (onProgress) {
+      EfRcpClientApi.ensureConfiguration(request).tracing = {
+        httpEventsHandler: {
+          onDownloadProgress: (totalSize: number, transferredSize: number) => {
+            onProgress(EfRcpClientApi.toPercent(totalSize, transferredSize), totalSize, transferredSize);
+          }
         }
-      } else {
-        let errStr = 'efRcp解析下载结果异常~';
-        //此处优化为调用者传入是否直接返回对应的字符串信息
-        if (efRcpConfig.isConvertError) {
-          errStr = response.toString() as string;
+      };
+    }
+    return request;
+  }
+
+  /**
+   * 下载结果处理:2xx返回保存路径,否则删除残留文件并返回错误
+   */
+  private static downloadHandler(filePath: string): ResponseHandler<string> {
+    return (response: rcp.Response): EfRcpResponse<string> => {
+      if (RcpResponseUtil.isSuccess(response.statusCode)) {
+        return { data: filePath, statusCode: response.statusCode, headers: response.headers };
+      }
+      try {
+        if (fs.accessSync(filePath)) {
+          fs.unlinkSync(filePath);
         }
-        return { error: new EfRcpError(response.statusCode, '异常提醒', errStr) };
+      } catch (e) {
+        //忽略删除失败
       }
-    } catch (e) {
-      if (downloadParam.loading ? downloadParam.loading :
-        downloadParam.loading == false ? downloadParam.loading : efRcpConfig.loading.enable) {
-        //关闭loading
-        await RcpLoadingUtil.closeLoading();
-      }
-      //此处进行实例化操作后，接口调用处可使用内部封装的一系列方法
-      let b = e as BusinessError;
-      let efRcpError = new EfRcpError(b.code, b.name, b.message, b.stack);
-      //抛出
-      return Promise.reject({ error: efRcpError });
+      return {
+        error: RcpResponseUtil.buildHttpError(response, 'GET'),
+        statusCode: response.statusCode,
+        headers: response.headers
+      };
     }
   }
 
   /**
-   * 下载文件 - 保存流形式  外部调用方式与downloadFile一致
+   * 下载文件 - 保存路径方式
+   * 3.0 起成功时 data 为文件保存的完整路径;非 2xx 返回 error 并删除残留文件
    * @param downloadParam 下载请求入参,详见efRcpConfig.downloadParams
-   * @param cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错
-   * @returns
+   * @param securityCfg 本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
+   * @returns 响应结果
    */
-  async downloadStream<E>(downloadParam: efRcpConfig.downloadParams,
-    cls?: ClassConstructor<E>): Promise<EfRcpResponse<E>> {
+  async downloadFile(downloadParam: efRcpConfig.downloadParams,
+    securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<string>> {
+    let filePath: string;
     try {
-      //根路径
-      let filesDir = EfContext.getAbilityContext().filesDir;
-      //获取保存路径
-      let finalPath = filesDir + "/" + downloadParam.fileName;
-      //创建stream
-      let stream = fs.createStreamSync(finalPath, "w+");
-      //需要保存的stream对象
-      const streamData: rcp.Stream = stream;
-      //封装下载对象
-      let downloadToStream: rcp.DownloadToStream = {
-        kind: 'stream',
-        stream: streamData
-      }
-      //是否开启全局loading
-      if (downloadParam.loading ? downloadParam.loading :
-        downloadParam.loading == false ? downloadParam.loading : efRcpConfig.loading.enable) {
-        await RcpLoadingUtil.showLoading({
-          content: downloadParam.loadingTxt ? downloadParam.loadingTxt : efRcpConfig.loading.content,
-          imgLayout: RcpImgLayout.TOP,
-          layoutShape: RcpLoadingShape.SQUARE,
-          winBgColor: downloadParam.loadingColor ? downloadParam.loadingColor : '#aa000000'
-        });
-      }
-      if (downloadParam.baseURL) {
-        downloadParam.url = downloadParam.baseURL + downloadParam.url;
-      }
-      //发送下载请求
-      let response = await efRcp.builder().downloadToStream(downloadParam.url, downloadToStream);
-      if (downloadParam.loading ? downloadParam.loading :
-        downloadParam.loading == false ? downloadParam.loading : efRcpConfig.loading.enable) {
-        //关闭loading
-        await RcpLoadingUtil.closeLoading();
-      }
-      //此处需要处理如果返回的data为null则页面端无任何提示
-      let result = response.toJSON();
-      if (result) {
-        //response.toJSON后的数据为Object类型，此处考虑转换为E类型
-        if (cls) {
-          let clsObj = plainToInstance(cls, response.toJSON())
-          return { data: clsObj };
-        } else {
-          return { data: result as E };
-        }
-      } else {
-        let errStr = 'efRcp解析下载结果异常~';
-        //此处优化为调用者传入是否直接返回对应的字符串信息
-        if (efRcpConfig.isConvertError) {
-          errStr = response.toString() as string;
-        }
-        return { error: new EfRcpError(response.statusCode, '异常提醒', errStr) };
-      }
+      filePath = EfRcpClientApi.prepareDownloadPath(downloadParam);
     } catch (e) {
-      if (efRcpConfig.loading.enable) {
-        //关闭loading
-        await RcpLoadingUtil.closeLoading();
+      return { error: EfRcpClientApi.toEfRcpError(e as Object) };
+    }
+    const request = EfRcpClientApi.buildDownloadRequest(downloadParam, { kind: 'file', file: filePath });
+    return EfRcpClientApi.execute<string>(request, downloadParam, undefined, securityCfg,
+      EfRcpClientApi.downloadHandler(filePath));
+  }
+
+  /**
+   * 下载文件 - 保存流形式,调用方式与downloadFile一致
+   * 3.0 起成功时 data 为文件保存的完整路径;非 2xx 返回 error 并删除残留文件
+   * @param downloadParam 下载请求入参,详见efRcpConfig.downloadParams
+   * @param securityCfg 本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
+   * @returns 响应结果
+   */
+  async downloadStream(downloadParam: efRcpConfig.downloadParams,
+    securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<string>> {
+    let filePath: string;
+    let stream: fs.Stream;
+    try {
+      filePath = EfRcpClientApi.prepareDownloadPath(downloadParam);
+      stream = fs.createStreamSync(filePath, 'w+');
+    } catch (e) {
+      return { error: EfRcpClientApi.toEfRcpError(e as Object) };
+    }
+    try {
+      const request = EfRcpClientApi.buildDownloadRequest(downloadParam, { kind: 'stream', stream: stream });
+      return await EfRcpClientApi.execute<string>(request, downloadParam, undefined, securityCfg,
+        EfRcpClientApi.downloadHandler(filePath));
+    } finally {
+      try {
+        stream.closeSync();
+      } catch (e) {
+        //流可能已被关闭
       }
-      //此处进行实例化操作后，接口调用处可使用内部封装的一系列方法
-      let b = e as BusinessError;
-      let efRcpError = new EfRcpError(b.code, b.name, b.message, b.stack);
-      //抛出
-      return Promise.reject({ error: efRcpError });
     }
   }
 }

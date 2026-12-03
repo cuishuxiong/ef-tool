@@ -275,6 +275,10 @@ export namespace efRcpConfig {
      * 解决post传参但是需要将参数拼接URL情况
      */
     isParams?: boolean;
+    /**
+     * 需要拼接到URL上的参数(3.0新增),与 query 互不影响,可同时传URL参数和请求体
+     */
+    params?: Record<string, Object>;
   }
 
 
@@ -301,6 +305,13 @@ export namespace efRcpConfig {
      * 断点续传参数(1.0.6+)
      */
     transferRange?: rcp.TransferRange = {};
+    /**
+     * 本次上传的进度回调(3.0新增),优先于全局 setUploadEvent
+     * @param progress 进度百分比 0-100
+     * @param totalSize 总字节数
+     * @param transferredSize 已传输字节数
+     */
+    onProgress?: (progress: number, totalSize: number, transferredSize: number) => void;
   }
 
   /**
@@ -311,6 +322,17 @@ export namespace efRcpConfig {
      * 下载文件名
      */
     fileName: string = '';
+    /**
+     * 自定义保存的完整路径(3.0新增),传入后忽略 fileName,目录不存在会自动创建
+     */
+    filePath?: string;
+    /**
+     * 本次下载的进度回调(3.0新增),优先于全局 setDownLoadEvent
+     * @param progress 进度百分比 0-100
+     * @param totalSize 文件总字节数(服务端未返回 content-length 时为 0)
+     * @param transferredSize 已下载字节数
+     */
+    onProgress?: (progress: number, totalSize: number, transferredSize: number) => void;
   }
 
   /**

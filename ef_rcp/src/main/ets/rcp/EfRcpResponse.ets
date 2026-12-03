@@ -15,6 +15,7 @@
  */
 
 
+import { rcp } from '@kit.RemoteCommunicationKit';
 import { EfRcpError } from './EfRcpError';
 
 
@@ -34,4 +35,14 @@ export interface EfRcpResponse<E> {
    * 请求失败返回的系统框架级错误信息 - 如连接超时,400，401，403，500等
    */
   error?: EfRcpError;
+
+  /**
+   * HTTP状态码(3.0新增),请求未到达服务端(如超时、断网)时为空
+   */
+  statusCode?: number;
+
+  /**
+   * 响应头(3.0新增)
+   */
+  headers?: rcp.ResponseHeaders;
 }

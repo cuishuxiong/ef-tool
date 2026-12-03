@@ -17,6 +17,7 @@
 import crypto from '@ohos.security.cryptoFramework';
 import { StrAndUintUtil } from './StrAndUintUtil';
 import { buffer, util } from '@kit.ArkTS';
+import { SM2Convert } from '../encryption/sm2/SM2Convert';
 
 /**
  * @Author csx
@@ -24,6 +25,55 @@ import { buffer, util } from '@kit.ArkTS';
  * @TODO CryptoSyncUtil  加解密工具类-同步
  */
 export class CryptoSyncUtil {
+  /**
+   * AES-GCM 加密(3.0重写),输出格式: IV(12字节) || 密文 || authTag(16字节)
+   * 与 Java 的 AES/GCM/NoPadding + GCMParameterSpec(128, iv) 兼容(Java 输出为 密文||tag,IV放在最前面)
+   */
+  static gcmEncrypt(plain: Uint8Array, symKey: crypto.SymKey, symEncryptName: string): Uint8Array {
+    const iv = crypto.createRandom().generateRandomSync(12).data;
+    const cipher = crypto.createCipher(symEncryptName);
+    cipher.initSync(crypto.CryptoMode.ENCRYPT_MODE, symKey, CryptoSyncUtil.gcmParams(iv, new Uint8Array(16)));
+    const updateOutput = cipher.updateSync({ data: plain });
+    const tag = cipher.doFinalSync(null);
+    const body = updateOutput ? updateOutput.data : new Uint8Array(0);
+    const result = new Uint8Array(12 + body.length + tag.data.length);
+    result.set(iv, 0);
+    result.set(body, 12);
+    result.set(tag.data, 12 + body.length);
+    return result;
+  }
+
+  /**
+   * AES-GCM 解密(3.0重写),入参格式: IV(12字节) || 密文 || authTag(16字节)
+   */
+  static gcmDecrypt(data: Uint8Array, symKey: crypto.SymKey, symEncryptName: string): Uint8Array {
+    if (data.length < 28) {
+      throw new Error('[ef_crypto] GCM密文长度不正确,格式应为 IV(12字节)+密文+authTag(16字节)');
+    }
+    const iv = data.slice(0, 12);
+    const tag = data.slice(data.length - 16);
+    const body = data.slice(12, data.length - 16);
+    const cipher = crypto.createCipher(symEncryptName);
+    cipher.initSync(crypto.CryptoMode.DECRYPT_MODE, symKey, CryptoSyncUtil.gcmParams(iv, tag));
+    const updateOutput = cipher.updateSync({ data: body });
+    const finalOutput = cipher.doFinalSync(null);
+    const part1 = updateOutput ? updateOutput.data : new Uint8Array(0);
+    const part2 = finalOutput ? finalOutput.data : new Uint8Array(0);
+    const result = new Uint8Array(part1.length + part2.length);
+    result.set(part1, 0);
+    result.set(part2, part1.length);
+    return result;
+  }
+
+  private static gcmParams(iv: Uint8Array, tag: Uint8Array): crypto.GcmParamsSpec {
+    return {
+      iv: { data: iv },
+      aad: { data: new Uint8Array(0) },
+      authTag: { data: tag },
+      algName: 'GcmParamsSpec'
+    };
+  }
+
   /**
    * 将非对称加密字符串pubKey转换为symKey对象
    * @param publicKey字符串key
@@ -101,8 +151,13 @@ export class CryptoSyncUtil {
    * @param ivCoding 偏移量的编码方式(hex/base64)
    * @returns
    */
-  static genIvParamsSpec(ivStr: string, ivCoding: buffer.BufferEncoding): crypto.IvParamsSpec {
-    let ivBlob: crypto.DataBlob = { data: StrAndUintUtil.strKey2Uint8Array(ivStr, 128, ivCoding) };
+  static genIvParamsSpec(ivStr: string, ivCoding: buffer.BufferEncoding, ivLen: number = 16): crypto.IvParamsSpec {
+    //IV 与密钥编码不一致时(常见: 密钥hex、IV为16位明文),按长度自动识别
+    let ivData = StrAndUintUtil.strKey2Uint8Array(ivStr, ivLen * 8, ivCoding);
+    if (ivData.length !== ivLen) {
+      ivData = StrAndUintUtil.symKey2Uint8Array(ivStr, ivLen);
+    }
+    let ivBlob: crypto.DataBlob = { data: ivData };
     let ivParamsSpec: crypto.IvParamsSpec = {
       algName: "IvParamsSpec",
       iv: ivBlob
@@ -163,7 +218,7 @@ export class CryptoSyncUtil {
     //创建加密器
     let cipher = crypto.createCipher(symEncryptName);
     //初始化加密
-    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding));
+    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding, keyName === 192 ? 8 : 16));
     //封装加密所需数据
     let encode = new util.TextEncoder();
     //开始加密
@@ -222,7 +277,7 @@ export class CryptoSyncUtil {
     //创建解密器
     let cipher = crypto.createCipher(symEncryptName);
     //初始化解密
-    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding));
+    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding, keyName === 192 ? 8 : 16));
     //解密
     let updateOutput = cipher.doFinalSync({ data: StrAndUintUtil.strContent2Uint8Array(str, dataCoding) });
     return StrAndUintUtil.unitArray2StrCoding(updateOutput.data, 'utf8');
@@ -266,7 +321,7 @@ export class CryptoSyncUtil {
    */
   static encodeAsym(str: string, pubKey: string, symAlgName: string, symEncryptName: string,
     keyName: number, keyCoding: buffer.BufferEncoding, resultCoding: buffer.BufferEncoding,
-    isPem: boolean): string {
+    isPem: boolean, isC1C3C2?: boolean): string {
     //将公钥转换
     let pubPair = isPem ? CryptoSyncUtil.convertPemPubKeyFromStr(pubKey, symAlgName) :
     CryptoSyncUtil.convertPubKeyFromStr(pubKey, symAlgName, keyName, keyCoding);
@@ -279,6 +334,9 @@ export class CryptoSyncUtil {
     //开始加密
     let updateOutput = encoder.doFinalSync({ data: encode.encodeInto(str) });
     //转换字符串
+    if (isC1C3C2) {
+      return StrAndUintUtil.unitArray2StrCoding(SM2Convert.der2C1C3C2(updateOutput.data, true), resultCoding);
+    }
     return StrAndUintUtil.unitArray2StrCoding(updateOutput.data, resultCoding);
   }
 
@@ -382,7 +440,7 @@ export class CryptoSyncUtil {
    */
   static decodeAsym(str: string, priKey: string, symAlgName: string, symEncryptName: string,
     keyName: number, keyCoding: buffer.BufferEncoding, dataCoding: buffer.BufferEncoding,
-    isPem: boolean): string {
+    isPem: boolean, isC1C3C2?: boolean): string {
     //将私钥转换
     let priPair = isPem ? CryptoSyncUtil.convertPemPriKeyFromStr(priKey, symAlgName) :
     CryptoSyncUtil.convertPriKeyFromStr(priKey, symAlgName, keyName, keyCoding);
@@ -392,6 +450,9 @@ export class CryptoSyncUtil {
     encoder.initSync(crypto.CryptoMode.DECRYPT_MODE, priPair.priKey, null);
     //转码
     let cryptoArr = StrAndUintUtil.strContent2Uint8Array(str, dataCoding);
+    if (isC1C3C2) {
+      cryptoArr = SM2Convert.c1c3c22Der(cryptoArr);
+    }
     //封装加密所需数据
     let updateOutput = encoder.doFinalSync({ data: cryptoArr });
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
@@ -424,7 +485,7 @@ export class CryptoSyncUtil {
     let encode = new util.TextEncoder();
     //签名的字符串
     let input: crypto.DataBlob = { data: encode.encodeInto(str) };
-    signer.updateSync(input);
+    //注意: signSync(input) 已包含本次数据,不能再额外 update,否则签名的是两份数据(2.x的bug,与Java不兼容)
     let sign = signer.signSync(input);
     return StrAndUintUtil.unitArray2StrCoding(sign.data, resultCoding);
   }
@@ -440,11 +501,11 @@ export class CryptoSyncUtil {
    * @param keyCoding  密钥编码方式(utf8/hex/base64)
    * @param dataCoding  入参字符串编码方式(hex/base64)
    * @param isPem 是否为pem格式的key
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
   static verify(signStr: string, verifyStr: string, pubKey: string, symAlgName: string, symEncryptName: string,
     keyName: number, keyCoding: buffer.BufferEncoding, dataCoding: buffer.BufferEncoding,
-    isPem: boolean): string {
+    isPem: boolean): boolean {
     //将公钥转换
     let pubPair = isPem ? CryptoSyncUtil.convertPemPubKeyFromStr(pubKey, symAlgName) :
     CryptoSyncUtil.convertPubKeyFromStr(pubKey, symAlgName, keyName, keyCoding);
@@ -455,14 +516,8 @@ export class CryptoSyncUtil {
     let encode = new util.TextEncoder();
     //验签的字符串
     let verify: crypto.DataBlob = { data: encode.encodeInto(verifyStr) };
-    verifyer.updateSync(verify);
     let sign: crypto.DataBlob = { data: StrAndUintUtil.strContent2Uint8Array(signStr, dataCoding) };
-    let result = verifyer.verifySync(verify, sign);
-    if (result) {
-      return "验签成功,签名正确";
-    } else {
-      return "验签失败,签名不正确";
-    }
+    return verifyer.verifySync(verify, sign);
   }
 
   /**

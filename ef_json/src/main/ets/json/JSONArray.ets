@@ -16,6 +16,7 @@
 
 
 import { JSONValue } from './JSONValue';
+import { JSONCore } from './JSONCore';
 import { JSONObject } from './JSONObject';
 import { JSONArrayList } from './JSONArrayList';
 import { HashMap } from '@kit.ArkTS';
@@ -36,7 +37,7 @@ export class JSONArray extends Array<JSONValue> {
    */
   public static parse(jsonStr: string): JSONArray {
     let json = new JSONArray();
-    const replaceStr = jsonStr.replace(/\r\n/g, '\\r\\n').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+    const replaceStr = JSONCore.normalize(jsonStr);
     //转换成json对象
     let jVal: Record<string, JSONValue> = JSON.parse(replaceStr);
     //循环赋值
@@ -64,7 +65,7 @@ export class JSONArray extends Array<JSONValue> {
    * @returns 实体对象集合Array<T>
    */
   public static parseArray<T>(jsonStr: string): Array<T> {
-    const replaceStr = jsonStr.replace(/\r\n/g, '\\r\\n').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+    const replaceStr = JSONCore.normalize(jsonStr);
     //判断是否是json数组
     if (JSONUtil.isJSONArray(replaceStr)) {
       //转换成jsonArray
@@ -77,7 +78,7 @@ export class JSONArray extends Array<JSONValue> {
           let tmp = item as HashMap<string, JSONValue>;
           let jsonObj = new JSONObject();
           tmp.forEach((val, key) => {
-            jsonObj.set(key, val);
+            jsonObj.set(key as string, val as JSONValue);
           });
           let obj = JSONObject.parseObject<T>(jsonObj.toString());
           list.push(obj);
@@ -137,7 +138,7 @@ export class JSONArray extends Array<JSONValue> {
       } else if (item[1] instanceof Object) {
         json.push(JSONObject.from(item[1]));
       } else if (typeof item[1] === 'string') {
-        if (DateUtil.isDate(item[1])) {
+        if (JSONCore.isDateLike(item[1])) {
           json.push(DateUtil.formatDate(item[1], DateConst.YMD_HLINE_HMS));
         } else {
           json.push(item[1]);
@@ -172,7 +173,7 @@ export class JSONArray extends Array<JSONValue> {
       if (item == null) {
         sb.append(null);
       } else if (item instanceof Date) {
-        sb.append(DateUtil.format((item as Date), DateConst.YMD_HLINE_HMS));
+        sb.append(JSONCore.quote(DateUtil.format((item as Date), DateConst.YMD_HLINE_HMS)));
       } else if (item instanceof JSONArray) {
         sb.append(JSONArray.toJSONString(item));
       } else if (item instanceof JSONArrayList) {
@@ -181,18 +182,18 @@ export class JSONArray extends Array<JSONValue> {
         let tmp = item as HashMap<string, JSONValue>;
         let jsonObj = new JSONObject();
         tmp.forEach((val, key) => {
-          jsonObj.set(key, val);
+          jsonObj.set(key as string, val as JSONValue);
         });
         sb.append(jsonObj.toString());
       } else if (item instanceof JSONObject || item instanceof Object) {
         sb.append(JSONObject.toJSONString(item));
       } else if (typeof item === 'string') {
-        // if (DateUtil.isDate(item)) {
+        // if (JSONCore.isDateLike(item)) {
         //   sb.append(DateUtil.formatDate(item, DateConst.YMD_HLINE_HMS));
         // } else {
-        //   sb.append(Const.quot + item + Const.quot);
+        //   sb.append(JSONCore.quote(item));
         // }
-        sb.append(Const.quot + item + Const.quot);
+        sb.append(JSONCore.quote(item));
       } else {
         sb.append(item);
       }

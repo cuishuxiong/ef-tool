@@ -96,6 +96,8 @@ struct rcpLoading {
             .width(this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ?
               '100%' :
               '50%')
+            //平板/折叠屏等宽屏上限制最大宽度,避免铺满整屏
+            .constraintSize({ maxWidth: this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ? 420 : 220 })
           }
           if (this.options.imgLayout != undefined && this.options.imgLayout === RcpImgLayout.BOTTOM) {
             Column() {
@@ -113,6 +115,8 @@ struct rcpLoading {
             .width(this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ?
               '100%' :
               '50%')
+            //平板/折叠屏等宽屏上限制最大宽度,避免铺满整屏
+            .constraintSize({ maxWidth: this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ? 420 : 220 })
           }
           if (this.options.imgLayout != undefined && this.options.imgLayout === RcpImgLayout.RIGHT) {
             Row() {
@@ -129,6 +133,8 @@ struct rcpLoading {
             .width(this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ?
               '100%' :
               '50%')
+            //平板/折叠屏等宽屏上限制最大宽度,避免铺满整屏
+            .constraintSize({ maxWidth: this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ? 420 : 220 })
             .alignItems(VerticalAlign.Center)
             .justifyContent(FlexAlign.SpaceBetween)
           }
@@ -148,6 +154,8 @@ struct rcpLoading {
             .width(this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ?
               '100%' :
               '50%')
+            //平板/折叠屏等宽屏上限制最大宽度,避免铺满整屏
+            .constraintSize({ maxWidth: this.options.layoutShape != undefined && this.options.layoutShape === RcpLoadingShape.RECTANGLE ? 420 : 220 })
             .alignItems(VerticalAlign.Center)
             .justifyContent(FlexAlign.Start)
           }

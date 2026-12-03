@@ -41,10 +41,12 @@ export class SM2Sync {
    * @param pubKey  SM2公钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param resultCoding  返回结果编码方式(hex/base64)-默认不传为base64格式
+   * @param isC1C3C2  是否输出为C1C3C2格式(带04前缀,与Java/BouncyCastle一致),默认false输出ASN.1格式
    */
   static encode(str: string, pubKey: string, keyCoding: buffer.BufferEncoding,
-    resultCoding: buffer.BufferEncoding = 'base64'): string {
-    return CryptoSyncUtil.encodeAsym(str, pubKey, 'SM2_256', 'SM2_256|SM3', 256, keyCoding, resultCoding, false);
+    resultCoding: buffer.BufferEncoding = 'base64', isC1C3C2: boolean = false): string {
+    return CryptoSyncUtil.encodeAsym(str, pubKey, 'SM2_256', 'SM2_256|SM3', 256, keyCoding, resultCoding, false,
+      isC1C3C2);
   }
 
   /**
@@ -53,10 +55,11 @@ export class SM2Sync {
    * @param priKey    SM2私钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  入参字符串编码方式(hex/base64) - 不传默认为base64
+   * @param isC1C3C2  密文是否为C1C3C2格式(带不带04前缀均可),默认false为ASN.1格式
    */
   static decode(str: string, priKey: string, keyCoding: buffer.BufferEncoding,
-    dataCoding: buffer.BufferEncoding = 'base64'): string {
-    return CryptoSyncUtil.decodeAsym(str, priKey, 'SM2_256', 'SM2_256|SM3', 256, keyCoding, dataCoding, false);
+    dataCoding: buffer.BufferEncoding = 'base64', isC1C3C2: boolean = false): string {
+    return CryptoSyncUtil.decodeAsym(str, priKey, 'SM2_256', 'SM2_256|SM3', 256, keyCoding, dataCoding, false, isC1C3C2);
   }
 
   /**
@@ -79,10 +82,10 @@ export class SM2Sync {
    * @param pubKey  SM2公钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  入参字符串编码方式(hex/base64) - 不传默认为base64
-   * @returns 验签结果,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
   static verify(signStr: string, verifyStr: string, pubKey: string, keyCoding: buffer.BufferEncoding,
-    dataCoding: buffer.BufferEncoding = 'base64'): string {
+    dataCoding: buffer.BufferEncoding = 'base64'): boolean {
     return CryptoSyncUtil.verify(signStr, verifyStr, pubKey, 'SM2_256', 'SM2_256|SM3', 256, keyCoding, dataCoding,
       false);
   }

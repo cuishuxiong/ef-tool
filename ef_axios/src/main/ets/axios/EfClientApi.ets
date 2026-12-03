@@ -102,9 +102,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -143,9 +142,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -179,9 +177,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -216,9 +213,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -253,9 +249,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -289,9 +284,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -314,9 +308,8 @@ class EfClientApi {
       });
       return result;
     } catch (error) {
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -386,9 +379,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 
@@ -414,18 +406,16 @@ class EfClientApi {
       //获取目录路径
       let path = finalPath.replace(fName, "");
       try {
-        let isExists = fs.accessSync(finalPath);
-        //如果已存在则删除
-        if (isExists) {
+        //目录不存在时创建(3.0: 目录已存在不再报错)
+        if (path != filesDir + "/" && !fs.accessSync(path)) {
+          fs.mkdirSync(path, true);
+        }
+        //同名文件已存在则删除
+        if (fs.accessSync(finalPath)) {
           fs.unlinkSync(finalPath);
-        } else {
-          //创建
-          if (path != filesDir + "/") {
-            fs.mkdirSync(path, true);
-          }
         }
       } catch (err) {
-        return "下载失败,指定路径下已存在文件~";
+        return "下载失败,无法创建下载目录或删除已存在的文件~";
       }
       //需要添加的header对象
       let addHead: AxiosHeaders = EfClientApi.appendHeader(efClientParams.headers);
@@ -462,9 +452,8 @@ class EfClientApi {
       if (efClientParams.loadingTxt) {
         efAxiosParams.loadingTxt = EfAxiosConst.loadingTxt;
       }
-      let e: AxiosError = error as AxiosError;
-      //将异常抛出
-      return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+      //将异常抛出(3.0: code 取HTTP状态码,没有响应时为系统网络错误码)
+      return EfAxiosError.from(error);
     }
   }
 }

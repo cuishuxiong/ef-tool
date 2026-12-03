@@ -114,7 +114,8 @@ export struct Cascade {
    * @returns
    */
   private getCityData(prevCode: string): Array<City> {
-    return (this.provinceList.filter((pro: City) => pro.code == prevCode).pop() as City).children;
+    const province = this.provinceList.find((pro: City) => pro.code == prevCode);
+    return province?.children ?? new Array<City>();
   }
 
   /**
@@ -124,8 +125,18 @@ export struct Cascade {
    * @returns
    */
   private getAreaData(prevCode: string, cityCode: string): Array<City> {
-    return ((this.provinceList.filter((pro: City) => pro.code == prevCode)
-      .pop() as City).children.filter((city: City) => city.code == cityCode).pop() as City).children;
+    const city = this.getCityData(prevCode).find((item: City) => item.code == cityCode);
+    return city?.children ?? new Array<City>();
+  }
+
+  /**
+   * 完成选择并回传(3.0: 只有两级或一级的地区,如台湾、香港、澳门,在没有下一级时直接完成)
+   */
+  private finish(): void {
+    this.callCity = [this.selectData.provinceName, this.selectData.cityName, this.selectData.areaName]
+      .filter((name: string) => name !== '')
+      .join('/');
+    this.reset();
   }
 
   /**
@@ -276,9 +287,14 @@ export struct Cascade {
                 this.selectData.cityName = "";
                 this.selectData.areaCode = "";
                 this.selectData.areaName = "";
+                const cities = this.getCityData(item.code);
+                if (cities.length === 0) {
+                  this.finish();
+                  return;
+                }
                 this.showCity = true;
                 setTimeout(() => {
-                  this.currentList = this.getCityData(item.code);
+                  this.currentList = cities;
                   this.selectIndex = 1;
                 }, 200)
               }
@@ -287,20 +303,22 @@ export struct Cascade {
                 this.selectData.cityCode = item.code;
                 this.selectData.areaCode = "";
                 this.selectData.areaName = "";
+                const areas = this.getAreaData(this.selectData.provinceCode, item.code);
+                if (areas.length === 0) {
+                  this.finish();
+                  return;
+                }
                 this.showArea = true;
                 setTimeout(() => {
-                  this.currentList = this.getAreaData(this.selectData.provinceCode, item.code);
+                  this.currentList = areas;
                   this.selectIndex = 2;
                 }, 200)
               }
               if (this.selectIndex === 2) {
                 this.selectData.areaName = item.name;
                 this.selectData.areaCode = item.code;
-                //赋值
-                this.callCity =
-                  this.selectData.provinceName + "/" + this.selectData.cityName + "/" + this.selectData.areaName;
                 //赋值后初始化数据
-                this.reset()
+                this.finish();
               }
             })
           }, (item: City) => item.code)

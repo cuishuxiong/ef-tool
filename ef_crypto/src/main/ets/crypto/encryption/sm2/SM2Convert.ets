@@ -13,250 +13,165 @@
  See the License for the specific language governing permissions and
  limitations under the License.
  */
-
-import { Logger } from '@yunkss/ef_core';
-import { SM2Sequence } from './SM2Sequence';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
+import { buffer } from '@kit.ArkTS';
 
 /**
  * @Author csx
- * @DateTime 2024/3/18 10:39:03
- * @TODO ASN1Util   SM2ASN.1工具类
+ * @DateTime 2024/3/18 10:14:04
+ * @TODO SM2Convert SM2密文 ASN.1(DER) 与 C1C3C2 / C1C2C3 裸格式互转
+ * 3.0 起基于系统 cryptoFramework.SM2CryptoUtil 实现,修复坐标或C2长度特殊时转换出错、结果中出现 undefined 的问题。
+ * 裸格式说明: C1 = 04 || x(32字节) || y(32字节), C3 = SM3摘要(32字节), C2 = 密文
+ *  - Java(BouncyCastle) 默认输出带 04 前缀的裸格式,转换为裸格式时默认带 04
+ *  - 裸格式转 DER 时,带不带 04 前缀都可以
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_crypto
- */
-export class ASN1Util {
-  static readonly BOOLEAN: string = "01";
-  static readonly INTEGER: string = "02";
-  static readonly BIT_STRING: string = "03";
-  static readonly OCTEN_STRING: string = "04";
-  static readonly NULL: string = "05";
-  static readonly REAL: string = "09";
-  static readonly ENUMERATED: string = "0a";
-  static readonly SEQUENCE: string = "30";
-  static readonly SET: string = "31";
-}
-
-/**
- * @Author csx
- * @DateTime 2024/3/18 10:39:03
- * @TODO SM2Convert   SM2ASN.1跟C1C3C2转换类
  */
 export class SM2Convert {
   /**
-   * C1C3C2格式的字符串转换成ASN.1格式的字符
-   * @param primal_data C1C3C2格式的字符
-   * @returns ASN.1格式的字符
+   * ASN.1(DER) 密文转 C1C3C2 裸格式
+   * @param der DER格式密文
+   * @param with04 结果是否带 04 前缀,默认 true(与 Java 一致)
+   */
+  static der2C1C3C2(der: Uint8Array, with04: boolean = true): Uint8Array {
+    return SM2Convert.der2Raw(der, true, with04);
+  }
+
+  /**
+   * ASN.1(DER) 密文转 C1C2C3 裸格式
+   * @param der DER格式密文
+   * @param with04 结果是否带 04 前缀,默认 true
+   */
+  static der2C1C2C3(der: Uint8Array, with04: boolean = true): Uint8Array {
+    return SM2Convert.der2Raw(der, false, with04);
+  }
+
+  /**
+   * C1C3C2 裸格式密文转 ASN.1(DER),带不带 04 前缀均可
+   */
+  static c1c3c22Der(raw: Uint8Array): Uint8Array {
+    return SM2Convert.raw2Der(raw, true);
+  }
+
+  /**
+   * C1C2C3 裸格式密文转 ASN.1(DER),带不带 04 前缀均可
+   */
+  static c1c2c32Der(raw: Uint8Array): Uint8Array {
+    return SM2Convert.raw2Der(raw, false);
+  }
+
+  /**
+   * 16进制 DER 密文转 16进制 C1C3C2(带04前缀)
+   */
+  static derHex2C1C3C2Hex(derHex: string, with04: boolean = true): string {
+    return SM2Convert.toHex(SM2Convert.der2C1C3C2(SM2Convert.fromHex(derHex), with04));
+  }
+
+  /**
+   * 16进制 C1C3C2 密文转 16进制 DER
+   */
+  static c1c3c2Hex2DerHex(rawHex: string): string {
+    return SM2Convert.toHex(SM2Convert.c1c3c22Der(SM2Convert.fromHex(rawHex)));
+  }
+
+  /**
+   * 兼容 2.x: C1C3C2(16进制) 转 ASN.1(16进制)
    */
   i2dSM2(primal_data: string): string {
-    let sm2_sequence = new SM2Sequence();
-    sm2_sequence.C1x = primal_data.slice(0, 64);
-    primal_data = primal_data.slice(64, primal_data.length);
-    sm2_sequence.C1y = primal_data.slice(0, 64);
-    primal_data = primal_data.slice(64, primal_data.length);
-    sm2_sequence.C3 = primal_data.slice(0, 64);
-    primal_data = primal_data.slice(64, primal_data.length);
-    sm2_sequence.C2 = primal_data;
-
-    let C1x_title: string = (Number.parseInt("0x" + sm2_sequence.C1x.slice(0, 2)) > 127) ? "022100" : "0220";
-    let C1y_title: string = (Number.parseInt("0x" + sm2_sequence.C1y.slice(0, 2)) > 127) ? "022100" : "0220";
-    let C3_title: string = "0420";
-    let C2_title: string = "04" + this.genLenHex(sm2_sequence.C2);
-    let sequence_message: string =
-      C1x_title + sm2_sequence.C1x + C1y_title + sm2_sequence.C1y + C3_title + sm2_sequence.C3 + C2_title +
-      sm2_sequence.C2;
-    let sequence_lenHex: string = this.genLenHex(sequence_message);
-
-    let standard_data = "30" + sequence_lenHex + sequence_message;
-    return standard_data;
+    return SM2Convert.c1c3c2Hex2DerHex(primal_data);
   }
 
   /**
-   * C1C2C3格式的字符串转换成ASN.1格式的字符
-   * @param primal_data C1C2C3格式的字符
-   * @returns ASN.1格式的字符
+   * 兼容 2.x: C1C2C3(16进制) 转 ASN.1(16进制)
    */
   i2cSM2(primal_data: string): string {
-    let sm2_sequence = new SM2Sequence();
-    sm2_sequence.C1x = primal_data.slice(0, 64);
-    primal_data = primal_data.slice(64, primal_data.length);
-    sm2_sequence.C1y = primal_data.slice(0, 64);
-    primal_data = primal_data.slice(64, primal_data.length);
-    sm2_sequence.C3 = primal_data.slice(0, 64);
-    primal_data = primal_data.slice(64, primal_data.length);
-    sm2_sequence.C2 = primal_data;
-
-    let C1x_title: string = (Number.parseInt("0x" + sm2_sequence.C1x.slice(0, 2)) > 127) ? "022100" : "0220";
-    let C1y_title: string = (Number.parseInt("0x" + sm2_sequence.C1y.slice(0, 2)) > 127) ? "022100" : "0220";
-    let C3_title: string = "0420";
-    let C2_title: string = "04" + this.genLenHex(sm2_sequence.C2);
-    let sequence_message: string =
-      C1x_title + sm2_sequence.C1x + C1y_title + sm2_sequence.C1y + C2_title +
-      sm2_sequence.C2 + C3_title + sm2_sequence.C3;
-    let sequence_lenHex: string = this.genLenHex(sequence_message);
-
-    let standard_data = "30" + sequence_lenHex + sequence_message;
-    return standard_data;
+    return SM2Convert.toHex(SM2Convert.c1c2c32Der(SM2Convert.fromHex(primal_data)));
   }
 
   /**
-   * ASN.1格式的字符串转换成C1C3C2格式的字符
-   * @param standard_data   ASN.1格式的字符
-   * @returns C1C3C2格式的字符
+   * 兼容 2.x: ASN.1(16进制) 转 C1C3C2(16进制,不带04前缀,与2.x保持一致)
    */
   d2i(standard_data: string): string {
-    let message: string = standard_data;
-    if (!message.startsWith(ASN1Util.SEQUENCE)) {
-      Logger.error('转换SM2字符串出错');
-    }
-    message = message.slice(ASN1Util.SEQUENCE.length, message.length);
-
-    let sequence_lexHex: string = this.getLenHex(message);
-    message = message.slice(sequence_lexHex.length, message.length);
-    let sequence_len: number = this.lenHex2number(sequence_lexHex);
-    if (sequence_len != message.length / 2) {
-      Logger.error('转换SM2字符串出错');
-    }
-
-    let sm2_sequence = new SM2Sequence();
-    message = this.readC1(sm2_sequence, message);
-    message = this.readC3(sm2_sequence, message);
-    message = this.readC2(sm2_sequence, message);
-    console.log(sm2_sequence.toString());
-
-    let primal_data: string = sm2_sequence.C1x + sm2_sequence.C1y + sm2_sequence.C3 + sm2_sequence.C2;
-    return primal_data;
+    return SM2Convert.derHex2C1C3C2Hex(standard_data, false);
   }
 
   /**
-   * ASN.1格式的字符串转换成C1C2C3格式的字符
-   * @param standard_data   ASN.1格式的字符
-   * @returns C1C3C2格式的字符
+   * 兼容 2.x: ASN.1(16进制) 转 C1C2C3(16进制,不带04前缀,与2.x保持一致)
    */
   d2c(standard_data: string): string {
-    let message: string = standard_data;
-    if (!message.startsWith(ASN1Util.SEQUENCE)) {
-      Logger.error('转换SM2字符串出错');
-    }
-    message = message.slice(ASN1Util.SEQUENCE.length, message.length);
-
-    let sequence_lexHex: string = this.getLenHex(message);
-    message = message.slice(sequence_lexHex.length, message.length);
-    let sequence_len: number = this.lenHex2number(sequence_lexHex);
-    if (sequence_len != message.length / 2) {
-      Logger.error('转换SM2字符串出错');
-    }
-
-    let sm2_sequence = new SM2Sequence();
-    message = this.readC1(sm2_sequence, message);
-    message = this.readC3(sm2_sequence, message);
-    message = this.readC2(sm2_sequence, message);
-    console.log(sm2_sequence.toString());
-
-    let primal_data: string = sm2_sequence.C1x + sm2_sequence.C1y + sm2_sequence.C2 + sm2_sequence.C3;
-    return primal_data;
+    return SM2Convert.toHex(SM2Convert.der2C1C2C3(SM2Convert.fromHex(standard_data), false));
   }
 
-  /**
-   * 获取16进制数据长度
-   * @param content
-   * @returns
-   */
-  private genLenHex(content: string): string {
-    let size: number = content.length / 2;
-    let lenHex: string;
-    if (size.toString(16).length % 2 == 1) {
-      lenHex = '0' + size.toString(16);
+  private static der2Raw(der: Uint8Array, c1c3c2: boolean, with04: boolean): Uint8Array {
+    const spec = cryptoFramework.SM2CryptoUtil.getCipherTextSpec({ data: der }, 'C1C3C2');
+    const x = SM2Convert.bigint2Bytes(spec.xCoordinate, 32);
+    const y = SM2Convert.bigint2Bytes(spec.yCoordinate, 32);
+    const parts: Uint8Array[] = with04 ? [new Uint8Array([0x04]), x, y] : [x, y];
+    if (c1c3c2) {
+      parts.push(spec.hashData, spec.cipherTextData);
     } else {
-      lenHex = size.toString(16);
+      parts.push(spec.cipherTextData, spec.hashData);
     }
-
-    if (size < 0x80) {
-      return lenHex;
-    }
-    let lenHex_size: number = lenHex.length / 2;
-    return (lenHex_size | 0x80).toString(16) + lenHex;
+    return SM2Convert.concat(parts);
   }
 
-  /**
-   * 获取16进制数据长度
-   * @param data
-   * @returns
-   */
-  private getLenHex(data: string): string {
-    let byte: number = Number.parseInt("0x" + data.slice(0, 2));
-    let len_size: number = byte > 127 ? byte - 0x80 + 1 : 1;
-    return data.slice(0, len_size * 2);
-  }
-
-  /**
-   * 16进制数据转换为数值
-   * @param lenHex 16进制数据
-   * @returns 对应的数值
-   */
-  private lenHex2number(lenHex: string): number {
-    if (lenHex.length == 2) {
-      return Number.parseInt("0x" + lenHex);
+  private static raw2Der(raw: Uint8Array, c1c3c2: boolean): Uint8Array {
+    let data = raw;
+    //C1(64) + C3(32) + C2(至少1字节),带04前缀时去掉前缀
+    if (data.length >= 98 && data[0] === 0x04) {
+      data = data.subarray(1);
     }
-    return Number.parseInt("0x" + lenHex.slice(2, lenHex.length));
-  }
-
-  /**
-   * 读取C1部分
-   * @param sm2_sequence sm2序列工具
-   * @param data 待读取的数据
-   * @returns C1部分
-   */
-  private readC1(sm2_sequence: SM2Sequence, data: string): string {
-    let xy: string[] = [];
-    for (let i = 0; i < 2; i++) {
-      if (data.startsWith("0220")) {
-        xy[i] = data.slice(4, 68);
-        data = data.slice(68, data.length);
-      } else if (data.startsWith("022100")) {
-        xy[i] = data.slice(6, 70);
-        data = data.slice(70, data.length);
-      } else {
-        Logger.debug('读取SM2字符串中的C1出错');
-      }
+    if (data.length < 97) {
+      throw new Error('[ef_crypto] SM2密文长度不正确,至少需要97字节(不含04前缀)');
     }
-    sm2_sequence.C1x = xy[0];
-    sm2_sequence.C1y = xy[1];
-    return data;
-  }
-
-  /**
-   * 读取C2部分
-   * @param sm2_sequence sm2序列工具
-   * @param data 待读取的数据
-   * @returns C2部分
-   */
-  private readC2(sm2_sequence: SM2Sequence, data: string): string {
-    if (data.startsWith(ASN1Util.OCTEN_STRING)) {
-      data = data.slice(ASN1Util.OCTEN_STRING.length, data.length);
-      let C2_lenHex = this.getLenHex(data);
-      data = data.slice(C2_lenHex.length, data.length);
-      if (this.lenHex2number(C2_lenHex) != data.length / 2) {
-        Logger.debug('SM2字符串中的C2长度不正确~');
-      }
-      sm2_sequence.C2 = data;
+    const x = data.subarray(0, 32);
+    const y = data.subarray(32, 64);
+    let hash: Uint8Array;
+    let cipher: Uint8Array;
+    if (c1c3c2) {
+      hash = data.subarray(64, 96);
+      cipher = data.subarray(96);
     } else {
-      Logger.debug('读取SM2字符串中的C2出错');
+      cipher = data.subarray(64, data.length - 32);
+      hash = data.subarray(data.length - 32);
     }
-    return data;
+    const spec: cryptoFramework.SM2CipherTextSpec = {
+      xCoordinate: SM2Convert.bytes2Bigint(x),
+      yCoordinate: SM2Convert.bytes2Bigint(y),
+      cipherTextData: new Uint8Array(cipher),
+      hashData: new Uint8Array(hash)
+    };
+    return cryptoFramework.SM2CryptoUtil.genCipherTextBySpec(spec, 'C1C3C2').data;
   }
 
-  /**
-   * 读取C3部分
-   * @param sm2_sequence  sm2序列工具
-   * @param data 待读取的数据
-   * @returns C3部分
-   */
-  private readC3(sm2_sequence: SM2Sequence, data: string): string {
-    if (data.startsWith("0420")) {
-      sm2_sequence.C3 = data.slice(4, 68);
-      data = data.slice(68, data.length);
-    } else {
-      Logger.debug('读取SM2字符串中的C3出错');
+  private static bigint2Bytes(value: bigint, len: number): Uint8Array {
+    let hex = value.toString(16);
+    if (hex.length > len * 2) {
+      hex = hex.slice(hex.length - len * 2);
     }
-    return data;
+    return SM2Convert.fromHex(hex.padStart(len * 2, '0'));
+  }
+
+  private static bytes2Bigint(bytes: Uint8Array): bigint {
+    return BigInt('0x' + (SM2Convert.toHex(bytes) || '0'));
+  }
+
+  private static concat(parts: Uint8Array[]): Uint8Array {
+    let total = 0;
+    parts.forEach((p) => total += p.length);
+    const result = new Uint8Array(total);
+    let offset = 0;
+    parts.forEach((p) => {
+      result.set(p, offset);
+      offset += p.length;
+    });
+    return result;
+  }
+
+  static toHex(bytes: Uint8Array): string {
+    return buffer.from(bytes).toString('hex');
+  }
+
+  static fromHex(hex: string): Uint8Array {
+    return new Uint8Array(buffer.from(hex.trim(), 'hex').buffer);
   }
 }

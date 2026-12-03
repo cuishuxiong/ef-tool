@@ -14,7 +14,8 @@
  limitations under the License.
  */
 import { rcp } from '@kit.RemoteCommunicationKit';
-import { CacheUtil, Logger } from '@yunkss/ef_core'
+import { Logger } from '@yunkss/ef_core'
+import { RcpResponseUtil } from './RcpResponseUtil';
 import { JSONObject } from '@yunkss/ef_json';
 import { efRcpConfig } from './efRcpConfig';
 import { EfRcpError } from './EfRcpError';
@@ -37,14 +38,6 @@ export class RcpLogInterceptor implements rcp.Interceptor {
   async intercept(context: rcp.RequestContext, next: rcp.RequestHandler): Promise<rcp.Response> {
     Logger.init('efRcp', EfContext.getContext(), 0xFF00);
     try {
-      //获取当前请求url
-      const url = context.request.url.href;
-      //获取请求缓存对象
-      const requestFromCache = CacheUtil.get<rcp.Request>(url);
-      if (!requestFromCache) {
-        //请求存入缓存
-        CacheUtil.save<rcp.Request>(url, context.request);
-      }
       if (efRcpConfig.logger.enable) {
         Logger.debug("--------请求信息---------", "");
         Logger.debug("--------请求URL:", (context.request.url.href));
@@ -65,7 +58,11 @@ export class RcpLogInterceptor implements rcp.Interceptor {
         //是否开启打印日志
         Logger.debug("--------响应信息---------", "");
         Logger.debug("--------响应状态:", response.statusCode + "");
-        Logger.debug("--------响应内容:", response.toString() as string);
+        if (RcpResponseUtil.isTextResponse(response)) {
+          Logger.debug("--------响应内容:", RcpResponseUtil.getText(response));
+        } else {
+          Logger.debug("--------响应内容:", `<${RcpResponseUtil.getHeader(response.headers, 'content-type')} ${response.body?.byteLength ?? 0}B>`);
+        }
       }
       return response;
     } catch (error) {

@@ -26,6 +26,21 @@ import { ExceptionPrompt, MarginType } from '@ohos.arkui.advanced.ExceptionPromp
 @Component
 export struct ExceptionUtil {
   @Prop options: PromOptions = new PromOptions();
+  /**
+   * 点击回调(3.0新增,推荐使用): 0-点击提示文字 1-点击右侧按钮。
+   * @Prop 会深拷贝 options,其中的函数可能丢失,导致 options.clickCallBack 调用异常(IAT77V)
+   */
+  onClickCallBack?: (index: number) => void;
+
+  private emit(index: number): void {
+    if (this.onClickCallBack) {
+      this.onClickCallBack(index);
+      return;
+    }
+    if (this.options && typeof this.options.clickCallBack === 'function') {
+      this.options.clickCallBack(index);
+    }
+  }
 
   build() {
     Column() {
@@ -39,10 +54,10 @@ export struct ExceptionUtil {
           isShown: this.options.show
         },
         onTipClick: () => {
-          this.options.clickCallBack(0);
+          this.emit(0);
         },
         onActionTextClick: () => {
-          this.options.clickCallBack(1);
+          this.emit(1);
         },
       })
     }

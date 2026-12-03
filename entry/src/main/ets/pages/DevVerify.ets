@@ -3,24 +3,49 @@
  * 启动方式: hdc shell aa start -a EntryAbility -b com.yunkss.csx.tool --ps page pages/DevVerify
  */
 import {
-  ToastUtil, DialogUtil, WinDialogUtil, WinLoadingUtil, efRcp, efRcpClientApi, EfContext
+  ToastUtil, DialogUtil, WinDialogUtil, WinLoadingUtil, efRcp, efRcpClientApi, EfContext, LoadingUtil, ExceptionUtil,
+  Cascade
 } from '@yunkss/eftool';
 import { AppConfig } from '../common/AppConfig';
+import { RcpRegression } from '../common/RcpRegression';
+import { CryptoRegression } from '../common/CryptoRegression';
+import { JsonRegression } from '../common/JsonRegression';
+import { AxiosRegression } from '../common/AxiosRegression';
 
 @Entry
 @Component
 struct DevVerify {
   @State result: string = '等待操作';
+  @State showLoad: boolean = false;
+  @State showEx: boolean = false;
+  @State showCascade: boolean = false;
+  @State city: string = '';
+  private clickSeq: number = 0;
 
   aboutToAppear(): void {
     efRcp.setBaseURL(AppConfig.BASE_URL).enableLogInterceptor().create().builder();
   }
 
   build() {
+    Stack({ alignContent: Alignment.Top }) {
     Scroll() {
       Column({ space: 12 }) {
         Text('eftool 3.0 自测').fontSize(22).fontWeight(FontWeight.Bold)
         Text(this.result).fontSize(14).id('result')
+        Button('组件Loading').onClick(() => {
+          this.showLoad = true;
+          setTimeout(() => {
+            this.showLoad = false;
+            this.result = '组件Loading已关闭';
+          }, 1500);
+        })
+        Button('ExceptionUtil').onClick(() => {
+          this.showEx = !this.showEx;
+        })
+        Button('Cascade').onClick(() => {
+          this.showCascade = true;
+        })
+        Text(`city=${this.city}`).id('city')
         Button('EfContext状态').onClick(() => {
           this.result = `ready=${EfContext.isReady()} ui=${EfContext.getUIContext() !== undefined}`;
         })
@@ -53,9 +78,53 @@ struct DevVerify {
           let res = await efRcpClientApi.get<Object>({ url: '/api/eftool/get/3001', loadingTxt: 'rcp子窗口Loading' });
           this.result = JSON.stringify(res).slice(0, 200);
         })
+        Button('axios回归').id('axiosRegression').onClick(async () => {
+          this.result = 'axios回归执行中...';
+          try {
+            this.result = await AxiosRegression.run(AppConfig.MOCK_URL);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button('json回归').id('jsonRegression').onClick(() => {
+          this.result = JsonRegression.run();
+        })
+        Button('crypto回归').id('cryptoRegression').onClick(async () => {
+          this.result = 'crypto回归执行中...';
+          try {
+            this.result = await CryptoRegression.run(AppConfig.MOCK_URL);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button('rcp回归').id('rcpRegression').onClick(async () => {
+          this.result = 'rcp回归执行中...';
+          try {
+            this.result = await RcpRegression.run(AppConfig.MOCK_URL);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
       }
       .width('100%')
       .padding(20)
+    }
+    .width('100%')
+    .height('100%')
+
+      LoadingUtil({ options: { show: this.showLoad, content: '组件Loading...' } })
+      ExceptionUtil({
+        options: {
+          show: this.showEx,
+          clickCallBack: (index: number) => {
+            this.result = `ExceptionUtil回调 ${index} #${++this.clickSeq}`;
+          }
+        }
+      })
+      Cascade({ show: $showCascade, callCity: $city })
     }
   }
 }

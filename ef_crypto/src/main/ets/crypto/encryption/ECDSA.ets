@@ -48,9 +48,9 @@ export class ECDSA {
    * @param signStr  已签名的字符串
    * @param verifyStr  需要验签的字符串
    * @param pubKey  公钥
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
-  static async verify(signStr: string, verifyStr: string, pubKey: string): Promise<string> {
+  static async verify(signStr: string, verifyStr: string, pubKey: string): Promise<boolean> {
     return CryptoUtil.verify(signStr, verifyStr, pubKey, 'ECC256', 'ECC256|SHA256', 256);
   }
 }

@@ -30,40 +30,43 @@ import('./axiosLoading'); // 引入命名路由页面
  */
 export class WinLoadingUtil {
   /**
-   * 缓存窗体集合,关闭时需要
+   * 正在创建/已创建的窗口,closeLoading 会等待创建完成后再销毁,避免关闭早于创建导致窗口残留、计数变负
    */
-  private static cacheWindow: window.Window;
+  private static creating?: Promise<window.Window | undefined>;
   /**
-   * 解决重复多次弹出关闭可能导致的异常
+   * 当前未关闭的 loading 次数,多个并发请求共用一个窗口
    */
   private static showTimes: number = 0;
 
   /**
-   * 根据参数创建窗口
-   * @param options
-   * @returns
+   * 显示加载框
+   * @param options 加载框配置
    */
   static async showLoading(options?: efAxiosLoadingOptions): Promise<void> {
-    let ctx = EfContext.getAbilityContext();
     //创建后计数器加一  思路由coder_liu提供
-    WinLoadingUtil.showTimes += 1
+    WinLoadingUtil.showTimes += 1;
     if (WinLoadingUtil.showTimes > 1) {
       //已经有一个在显示了，不要过多的创建
-      return
+      return;
     }
+    WinLoadingUtil.creating = WinLoadingUtil.createLoadingWindow(options);
+    await WinLoadingUtil.creating;
+  }
+
+  private static async createLoadingWindow(options?: efAxiosLoadingOptions): Promise<window.Window | undefined> {
+    let windowClass: window.Window | undefined = undefined;
     try {
+      let ctx = EfContext.getAbilityContext();
       //当前窗口的编码
       let winName = 'efAxiosLoading' + RandomUtil.randomNumber(2000, 2000000);
       //创建存储
       let efStorage = new LocalStorage();
       //创建窗口
-      let windowClass = await window.createWindow({
+      windowClass = await window.createWindow({
         name: winName,
         windowType: window.WindowType.TYPE_DIALOG,
         ctx: ctx
       });
-      //将窗口缓存
-      WinLoadingUtil.cacheWindow = windowClass;
       //更新属性
       if (options) {
         if (!options.content) {
@@ -87,21 +90,43 @@ export class WinLoadingUtil {
       windowClass.setWindowBackgroundColor('#00000000');
       //显示窗口
       await windowClass.showWindow();
+      return windowClass;
     } catch (exception) {
-      WinLoadingUtil.showTimes -= 1;
       Logger.warn('创建窗口失败,原因为:', JSON.stringify(exception));
+      if (windowClass) {
+        try {
+          await windowClass.destroyWindow();
+        } catch (e) {
+          Logger.warn('销毁窗口失败,原因为:', JSON.stringify(e));
+        }
+      }
+      return undefined;
     }
   }
 
   /**
-   * 关闭窗口
-   * @returns
+   * 关闭加载框,所有并发请求都结束后才真正销毁窗口;计数不会小于0
    */
   static async closeLoading(): Promise<void> {
-    if (WinLoadingUtil.cacheWindow) {
-      WinLoadingUtil.showTimes -= 1;
-      if (WinLoadingUtil.showTimes == 0) {
-        await WinLoadingUtil.cacheWindow.destroyWindow();
+    if (WinLoadingUtil.showTimes <= 0) {
+      WinLoadingUtil.showTimes = 0;
+      return;
+    }
+    WinLoadingUtil.showTimes -= 1;
+    if (WinLoadingUtil.showTimes > 0) {
+      return;
+    }
+    const creating = WinLoadingUtil.creating;
+    WinLoadingUtil.creating = undefined;
+    if (!creating) {
+      return;
+    }
+    const win = await creating;
+    if (win) {
+      try {
+        await win.destroyWindow();
+      } catch (e) {
+        Logger.warn('销毁窗口失败,原因为:', JSON.stringify(e));
       }
     }
   }

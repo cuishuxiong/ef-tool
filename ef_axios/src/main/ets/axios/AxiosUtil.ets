@@ -382,17 +382,34 @@ export const efAxios = new AxiosUtil().efAxios;
 /**
  * 设置统一的请求拦截
  */
+/**
+ * 显示了 loading 的请求(3.0新增)。按请求记录,保证每个请求只关闭一次自己打开的 loading,
+ * 避免中途修改 isLoading、请求在拦截器里抛异常等情况导致计数错乱(IBVT5M、IBF46L)
+ */
+const loadingRequests: WeakSet<InternalAxiosRequestConfig> = new WeakSet();
+
+async function closeRequestLoading(config?: InternalAxiosRequestConfig): Promise<void> {
+  if (config && loadingRequests.has(config)) {
+    loadingRequests.delete(config);
+    await WinLoadingUtil.closeLoading();
+  }
+}
+
 efAxios.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   if (efAxiosParams.isLoading) {
-    //显示全局加载框
+    loadingRequests.add(config);
     await WinLoadingUtil.showLoading({
       content: efAxiosParams.loadingTxt,
       imgLayout: ImgLayout.TOP,
       layoutShape: LoadingShape.SQUARE
     });
   }
-  AxiosUtil.convertRequestInfo(config);
-  //是否开启日志
+  try {
+    AxiosUtil.convertRequestInfo(config);
+  } catch (e) {
+    await closeRequestLoading(config);
+    return Promise.reject(e);
+  }
   if (efAxiosParams.isLogger) {
     Logger.init('efAxios', EfContext.getContext(), 0xFF00);
     Logger.debug("--------请求信息---------", "");
@@ -402,29 +419,19 @@ efAxios.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
     if (config.headers["Req-Type"] != "uploadOrDownload" && config.data) {
       Logger.debug("--------请求入参:", JSONObject.toJSONString(config.data));
     }
-
   }
   return config;
 }, async (error: AxiosError) => {
-  if (efAxiosParams.isLoading) {
-    //关闭全局加载框
-    await WinLoadingUtil.closeLoading();
-  }
-  // 对请求错误做些什么
+  await closeRequestLoading(error.config);
   return Promise.reject(error);
 })
 
-/**
- * 设置统一的响应拦截
- */
 efAxios.interceptors.response.use(async (response: AxiosResponse) => {
-  // 处理响应数据
-  AxiosUtil.convertResponseInfo(response);
-  if (efAxiosParams.isLoading) {
-    //关闭全局加载框
-    await WinLoadingUtil.closeLoading();
+  try {
+    AxiosUtil.convertResponseInfo(response);
+  } finally {
+    await closeRequestLoading(response.config);
   }
-  //是否开启日志
   if (efAxiosParams.isLogger) {
     Logger.init('efAxios', EfContext.getContext(), 0xFF00);
     Logger.debug("--------响应信息---------", "");
@@ -437,10 +444,6 @@ efAxios.interceptors.response.use(async (response: AxiosResponse) => {
   }
   return response;
 }, async (error: AxiosError) => {
-  if (efAxiosParams.isLoading) {
-    //关闭全局加载框
-    await WinLoadingUtil.closeLoading();
-  }
-  // 对响应错误做点什么
+  await closeRequestLoading(error.config);
   return Promise.reject(error);
-});
+})

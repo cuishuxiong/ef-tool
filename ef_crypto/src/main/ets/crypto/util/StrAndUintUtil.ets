@@ -45,11 +45,10 @@ export class StrAndUintUtil {
    */
   static unitArray2String(arr: Uint8Array, isC1C3C2?: boolean): string {
     //转换成可以读懂的字符串
-    let asn1Str = buffer.from(arr).toString('hex');
     if (isC1C3C2) {
-      asn1Str = "04" + new SM2Convert().d2i(asn1Str);
+      return SM2Convert.toHex(SM2Convert.der2C1C3C2(arr, true));
     }
-    return asn1Str;
+    return buffer.from(arr).toString('hex');
   }
 
   /**
@@ -69,15 +68,14 @@ export class StrAndUintUtil {
    * @returns 字符串
    */
   static unit8ArrayToString(array: Uint8Array, isC1C3C2?: boolean): string {
+    if (isC1C3C2) {
+      array = SM2Convert.der2C1C3C2(array, true);
+    }
     let sb = new StringBuilder();
     for (let i = 0; i < array.length; i++) {
       sb.append(String.fromCharCode(array[i]));
     }
-    let asn1Str = sb.toString();
-    if (isC1C3C2) {
-      asn1Str = new SM2Convert().d2i(asn1Str);
-    }
-    return asn1Str;
+    return sb.toString();
   }
 
   /**
@@ -165,7 +163,7 @@ export class StrAndUintUtil {
    */
   static stringToByteArray(str: string, keyName: number, isC1C3C2?: boolean): Uint8Array {
     if (isC1C3C2) {
-      str = new SM2Convert().i2dSM2(str);
+      return SM2Convert.c1c3c22Der(StrAndUintUtil.hex2Uint8Array(str));
     }
     //判断是否为HarmonyOS自己生成的字符串,只包含小写a-z和数字
     if (str.length != keyName / 8) {
@@ -195,13 +193,57 @@ export class StrAndUintUtil {
    * @returns Uint8Array字节流
    */
   static stringToUnit8Array(str: string, isC1C3C2?: boolean): Uint8Array {
-    if (isC1C3C2) {
-      str = new SM2Convert().i2dSM2(str);
-    }
     let arr = Array<number>();
     for (let i = 0, j = str.length; i < j; ++i) {
       arr.push(str.charCodeAt(i));
     }
+    if (isC1C3C2) {
+      return SM2Convert.c1c3c22Der(new Uint8Array(arr));
+    }
     return new Uint8Array(arr);
+  }
+
+  /**
+   * 是否为合法的16进制字符串
+   */
+  static isHex(str: string): boolean {
+    return str.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(str);
+  }
+
+  /**
+   * 16进制字符串转字节数组(密文、签名、DER格式密钥均为16进制)
+   */
+  static hex2Uint8Array(str: string): Uint8Array {
+    return StrAndUintUtil.str2Uint8Array(str.trim(), 'hex');
+  }
+
+  /**
+   * 对称密钥/IV 字符串转字节数组,按长度自动识别编码(3.0新增,与 Java 常见写法保持一致):
+   *  1. 字符串长度等于所需字节数 -> 按 utf8 处理(如 Java 中 "1234567890abcdef".getBytes())
+   *  2. 长度为所需字节数的2倍且为16进制 -> 按 hex 处理
+   *  3. base64 解码后长度等于所需字节数 -> 按 base64 处理
+   *  4. 其他情况沿用 2.x 的处理方式
+   * @param str 密钥或IV
+   * @param byteLen 所需字节数,如 AES256 密钥为32,IV为16
+   */
+  static symKey2Uint8Array(str: string, byteLen: number): Uint8Array {
+    const utf8 = StrAndUintUtil.str2Uint8Array(str, 'utf8');
+    if (utf8.length === byteLen) {
+      return utf8;
+    }
+    if (str.length === byteLen * 2 && StrAndUintUtil.isHex(str)) {
+      return StrAndUintUtil.hex2Uint8Array(str);
+    }
+    if (/^[A-Za-z0-9+/]+={0,2}$/.test(str)) {
+      try {
+        const b64 = Base64Util.decodeSync(str);
+        if (b64.length === byteLen) {
+          return b64;
+        }
+      } catch (e) {
+        //不是base64
+      }
+    }
+    return StrAndUintUtil.stringToByteArray(str, byteLen * 8);
   }
 }

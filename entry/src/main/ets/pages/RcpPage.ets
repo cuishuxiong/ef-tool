@@ -128,7 +128,7 @@ struct RcpPage {
 
   async testDownloadStream() {
     let dto =
-      await efRcpClientApi.downloadStream<OutDTO<string>>({
+      await efRcpClientApi.downloadStream({
         url: '/api/eftool/download/13c79c32-c291-429b-a1a9-e6ae2cb0b635-IMG_010.png',
         fileName: 'abc.jpg'
       });
@@ -137,7 +137,7 @@ struct RcpPage {
 
   async testDownloadFile() {
     let dto =
-      await efRcpClientApi.downloadFile<OutDTO<string>>({
+      await efRcpClientApi.downloadFile({
         url: '/api/eftool/download/ddbab76c-6d73-4ba8-8efc-9e5264ade01a-newRcp.png',
         fileName: 'csx1.png'
       })

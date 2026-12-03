@@ -5,4 +5,8 @@
  */
 export class AppConfig {
   static readonly BASE_URL: string = 'http://192.168.1.84:18088';
+  /**
+   * 本地 mock 服务(tools/mock-server/server.mjs --port 18089),用于 issue 复现接口的回归测试
+   */
+  static readonly MOCK_URL: string = 'http://192.168.1.84:18089';
 }

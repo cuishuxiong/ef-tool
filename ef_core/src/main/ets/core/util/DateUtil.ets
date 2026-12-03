@@ -123,8 +123,17 @@ export class DateUtil {
    */
   public static isDate(value: string): boolean {
     //日期类型正则集合
+    //8位纯数字只在能组成合法的 yyyyMMdd(1900-2099年)时才认为是日期,避免普通数字被误判
+    if (/^\d{8}$/.test(value)) {
+      const year = Number(value.slice(0, 4));
+      const month = Number(value.slice(4, 6));
+      const day = Number(value.slice(6, 8));
+      if (year < 1900 || year > 2099 || month < 1 || month > 12 || day < 1) {
+        return false;
+      }
+      return day <= new Date(year, month, 0).getDate();
+    }
     const dateTimeRegexList = [
-      /^\d{8}$/,
       /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/,
       /^([01]\d|2[0-3]):[0-5]\d$/,
       /^\d{4}[-/]\d{2}[-/]\d{2}$/,

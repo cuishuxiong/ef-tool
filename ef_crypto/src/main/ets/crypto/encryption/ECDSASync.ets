@@ -54,10 +54,10 @@ export class ECDSASync {
    * @param pubKey  公钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  入参字符串编码方式(hex/base64) - 不传默认为base64
-   * @returns 验签结果OutDTO对象,其中Msg为验签结果
+   * @returns 验签是否通过(3.0起返回boolean)
    */
   static verify(signStr: string, verifyStr: string, pubKey: string, keyCoding: buffer.BufferEncoding,
-    dataCoding: buffer.BufferEncoding = 'base64'): string {
+    dataCoding: buffer.BufferEncoding = 'base64'): boolean {
     return CryptoSyncUtil.verify(signStr, verifyStr, pubKey, 'ECC256', 'ECC256|SHA256', 256, keyCoding, dataCoding, false);
   }
 }

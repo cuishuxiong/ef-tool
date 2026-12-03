@@ -28,30 +28,6 @@ import { CryptoSyncUtil } from '../util/CryptoSyncUtil';
  * @Use 详细使用方法以及文档详见ohpm官网,地址https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_crypto
  */
 export class AESSync {
-  /**
-   * gcm对象
-   */
-  private static gcmParams = AESSync.genGcmParamsSpec();
-
-  /**
-   * 生成GCM所需数据
-   * @returns
-   */
-  private static genGcmParamsSpec(): crypto.GcmParamsSpec {
-    let ivBlob: crypto.DataBlob = { data: RandomUtil.randomUnitBySize(12) };
-    let aadBlob: crypto.DataBlob = { data: RandomUtil.randomUnitBySize(8) };
-    let tagBlob: crypto.DataBlob = {
-      data: RandomUtil.randomUnitBySize(16)
-    };
-    // GCM的authTag在加密时从doFinal结果中获取，在解密时填入init函数的params参数中
-    let gcmParamsSpec: crypto.GcmParamsSpec = {
-      iv: ivBlob,
-      aad: aadBlob,
-      authTag: tagBlob,
-      algName: "GcmParamsSpec"
-    };
-    return gcmParamsSpec;
-  }
 
   /**
    * 生成AES的对称密钥-默认base64
@@ -81,7 +57,7 @@ export class AESSync {
   }
 
   /**
-   * 加密-GCM模式
+   * 加密-GCM模式(3.0起输出 IV(12字节)+密文+authTag(16字节),可跨设备/跨进程解密,与Java AES/GCM/NoPadding兼容)
    * @param str  待加密的字符串
    * @param aesKey   AES密钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
@@ -90,25 +66,10 @@ export class AESSync {
    */
   static encodeGCM(str: string, aesKey: string, keyCoding: buffer.BufferEncoding,
     resultCoding: buffer.BufferEncoding = 'base64'): string {
-    //转换key
     let symKey = CryptoSyncUtil.convertKeyFromStr(aesKey, 'AES256', 256, keyCoding);
-    // 初始化加解密操作环境
-    let mode = crypto.CryptoMode.ENCRYPT_MODE;
-    //创建加密器
-    let cipher = crypto.createCipher('AES256|GCM|PKCS7');
-    //初始化加密
-    cipher.initSync(mode, symKey, AESSync.gcmParams);
-    //封装加密所需数据
     let encode = new util.TextEncoder();
-    //开始加密
-    let updateOutput = cipher.updateSync({ data: encode.encodeInto(str) });
-    //拼接
-    let finalOutput = cipher.doFinalSync(null);
-    if (finalOutput != null) {
-      AESSync.gcmParams.authTag = finalOutput;
-    }
-    //转换字符串
-    return StrAndUintUtil.unitArray2StrCoding(updateOutput.data, resultCoding);
+    let result = CryptoSyncUtil.gcmEncrypt(encode.encodeInto(str), symKey, 'AES256|GCM|NoPadding');
+    return StrAndUintUtil.unitArray2StrCoding(result, resultCoding);
   }
 
   /**
@@ -194,7 +155,7 @@ export class AESSync {
 
 
   /**
-   * 解密-GCM模式
+   * 解密-GCM模式(入参格式为 IV(12字节)+密文+authTag(16字节))
    * @param str  加密的字符串
    * @param aesKey  AES密钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
@@ -202,20 +163,11 @@ export class AESSync {
    */
   static decodeGCM(str: string, aesKey: string, keyCoding: buffer.BufferEncoding,
     dataCoding: buffer.BufferEncoding = 'base64'): string {
-    //转换密钥
     let symKey = CryptoSyncUtil.convertKeyFromStr(aesKey, 'AES256', 256, keyCoding);
-    // 初始化加解密操作环境:开始解密
-    let mode = crypto.CryptoMode.DECRYPT_MODE;
-    //创建解密器
-    let cipher = crypto.createCipher('AES256|GCM|PKCS7');
-    //初始化加密
-    cipher.initSync(mode, symKey, AESSync.gcmParams);
-    //解密
-    let updateOutput = cipher.updateSync({ data: StrAndUintUtil.strContent2Uint8Array(str, dataCoding) });
-    //判断是否完成
-    let finalOutput = cipher.doFinalSync(null);
+    let plain = CryptoSyncUtil.gcmDecrypt(StrAndUintUtil.strContent2Uint8Array(str, dataCoding), symKey,
+      'AES256|GCM|NoPadding');
     let decode = util.TextDecoder.create('utf-8', { ignoreBOM: true });
-    return decode.decodeToString(updateOutput.data);
+    return decode.decodeToString(plain);
   }
 
   /**
