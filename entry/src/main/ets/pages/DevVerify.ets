@@ -154,6 +154,22 @@ struct DevVerify {
             this.result = `异常: ${err.message}\n${err.stack}`;
           }
         })
+        Button('ai真实').id('aiReal').onClick(async () => {
+          //Key 由 aa start --ps dsKey 传入,只在内存,用完即删
+          const key = AppStorage.get<string>('dsKey');
+          AppStorage.delete('dsKey');
+          if (!key) {
+            this.result = '未传入 dsKey,请用 aa start ... --ps dsKey <Key> 启动';
+            return;
+          }
+          this.result = 'ai真实执行中...';
+          try {
+            this.result = await AiRegression.runReal(key);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}`;
+          }
+        })
         Button(this.aiGenerating ? '停止生成' : 'ai流式演示').id('aiDemo').onClick(() => {
           if (this.aiGenerating) {
             this.aiTask?.cancel();

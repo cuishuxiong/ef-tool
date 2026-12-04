@@ -8,6 +8,11 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     //eftool 3.0 起需先初始化统一上下文
     EfContext.init(this.context);
+    //调试: aa start ... --ps dsKey <Key> 传入真实大模型 Key,只放内存,不落盘不打印(DevVerify 的 ai真实 用完即删)
+    const dsKey = want.parameters?.['dsKey'] as string;
+    if (dsKey) {
+      AppStorage.setOrCreate<string>('dsKey', dsKey);
+    }
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onCreate');
   }
 

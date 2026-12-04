@@ -155,6 +155,48 @@ export class AiRegression {
     return summary + '\n' + AiRegression.lines.join('\n');
   }
 
+  /**
+   * 真实 DeepSeek 联调(需要 Key)。Key 只由调用方从内存传入,这里不打印、不保存。
+   * 覆盖:错误 Key 的 401 提示、chat、chatStream、deepseek-reasoner 思考回调、取消、多轮会话
+   */
+  static async runReal(apiKey: string): Promise<string> {
+    AiRegression.lines = [];
+    AiRegression.failed = 0;
+    //1.错误 Key:应返回 401 和中文提示
+    const bad = await EfAi.create({ apiKey: 'sk-invalid-for-test' }).chat('你好');
+    AiRegression.check('real 401', bad.error?.code === 401 && !bad.data, `err=${bad.error?.code}:${bad.error?.message}`);
+    const ai = EfAi.create({ apiKey: apiKey, maxTokens: 128 });
+    //2.一次性对话
+    const r1 = await ai.chat('用一句话介绍HarmonyOS,不超过30个字');
+    AiRegression.check('real chat', !r1.error && (r1.data?.content.length ?? 0) > 0 && r1.data?.finishReason === 'stop' &&
+      (r1.data?.usage?.totalTokens ?? 0) > 0,
+      `model=${r1.data?.model} reason=${r1.data?.finishReason} tokens=${r1.data?.usage?.totalTokens} content=${r1.data?.content} err=${r1.error?.code}:${r1.error?.message}`);
+    //3.流式对话
+    const s1 = await AiRegression.runStream(ai, '从1数到20,用逗号分隔', 'deepseek-chat');
+    AiRegression.check('real chatStream', s1.deltas > 1 && s1.dones === 1 && s1.errors === 0 &&
+      s1.deltaText === s1.doneReply?.content && (s1.doneReply?.usage?.totalTokens ?? 0) > 0,
+      `deltas=${s1.deltas} reason=${s1.doneReply?.finishReason} tokens=${s1.doneReply?.usage?.totalTokens} content=${s1.deltaText} err=${s1.error?.code}:${s1.error?.message}`);
+    //4.思考模型:思考内容单独回调
+    const reasoner = EfAi.create({ apiKey: apiKey, maxTokens: 2048 });
+    const s2 = await AiRegression.runStream(reasoner, '9.11和9.9哪个大?只回答数字', 'deepseek-reasoner');
+    AiRegression.check('real reasoner', s2.reasoningText.length > 0 && s2.deltaText.length > 0 && s2.dones === 1 &&
+      s2.errors === 0 && s2.doneReply?.reasoning === s2.reasoningText,
+      `reasoning=${s2.reasoningText.length}字 reasonTokens=${s2.doneReply?.usage?.reasoningTokens} reason=${s2.doneReply?.finishReason} content=${s2.deltaText} err=${s2.error?.code}:${s2.error?.message}`);
+    //5.取消:收到第3段后取消,onDone 的 finishReason 为 cancel,不回调 onError
+    const s3 = await AiRegression.runStream(ai, '写一篇300字的散文', 'deepseek-chat', 3);
+    AiRegression.check('real cancel', s3.deltas === 3 && s3.dones === 1 && s3.errors === 0 &&
+      s3.doneReply?.finishReason === 'cancel', `deltas=${s3.deltas} reason=${s3.doneReply?.finishReason} err=${s3.error?.code}`);
+    //6.多轮会话:第二轮能记住第一轮内容
+    const session = ai.session({ system: '回答尽量简短' });
+    await session.send('我叫小明,记住我的名字');
+    const r2 = await session.send('我叫什么名字?');
+    AiRegression.check('real session', (r2.data?.content ?? '').includes('小明') && session.getMessages().length === 5,
+      `msgs=${session.getMessages().length} content=${r2.data?.content} err=${r2.error?.code}:${r2.error?.message}`);
+    const summary = `ai真实 ${AiRegression.failed === 0 ? '全部通过' : '失败' + AiRegression.failed + '项'} (${AiRegression.lines.length}项)`;
+    hilog.info(0x0000, 'EFVERIFY', '%{public}s', summary);
+    return summary + '\n' + AiRegression.lines.join('\n');
+  }
+
   private static async runRcp(baseURL: string): Promise<void> {
     //0.解析器单元测试:逐字符送入,覆盖 \r\n 被拆开
     const parsed: EfSseMessage[] = [];
