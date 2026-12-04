@@ -100,7 +100,7 @@ struct Home {
       .width('100%')
       .height('100%')
     }
-    .title('eftool 3.0 演示')
+    .title('eftool 3.1 演示')
     .mode(NavigationMode.Stack)
     .navDestination(this.PageMap)
     .toolbarConfiguration(this.toolBar);
