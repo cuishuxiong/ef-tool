@@ -125,6 +125,10 @@ struct ChatPage {
     this.ws.onError((err: EfSocketError) => {
       console.error(`${err.code} ${err.message}`);
     });
+    //运行日志(心跳收发、第几次重连、等多久、离线补发),调试时可显示在页面上
+    this.ws.onLog((content: string) => {
+      console.info(content);
+    });
     this.ws.connect();
   }
 
@@ -235,6 +239,7 @@ struct ChatPage {
 | onBinary(cb)               | () => void                                | 订阅二进制消息                                                  |
 | onError(cb)                | () => void                                | 订阅错误(连接失败、断线、心跳超时、重连用完、队列已满)                             |
 | on<T>(type, cb)            | () => void                                | 按type订阅JSON消息,参数为解析后的整个对象                                 |
+| onLog(cb)                  | () => void                                | 订阅运行日志(状态变化、心跳收发、第几次重连及等待时长、离线补发),可直接显示在页面上               |
 | off(type)                  | void                                      | 取消某个type的全部订阅                                            |
 
 ### 6.多连接

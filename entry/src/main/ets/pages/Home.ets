@@ -2,6 +2,7 @@ import { Crypto } from './Crypto';
 import { Index } from './Index';
 import { KvPage } from './KvPage';
 import { RcpPage } from './RcpPage';
+import { SocketPage } from './SocketPage';
 import { Welcome } from './Welcome';
 
 interface DemoEntry {
@@ -28,6 +29,7 @@ struct Home {
     { title: 'efUI', desc: 'Toast/Dialog/Loading/级联等 UI 组件', icon: $r('app.media.ok'), page: 'IndexPage' },
     { title: 'efAxios', desc: 'axios 请求、动态公共头、拦截器', icon: $r('app.media.notice'), page: 'WelcomePage' },
     { title: 'efCrypto', desc: 'AES/SM2/SM4/RSA 等加解密', icon: $r('app.media.dian'), page: 'CryptoPage' },
+    { title: 'efSocket 长连接', desc: 'WebSocket 心跳、断线重连、离线队列、按 type 分发', icon: $r('app.media.info'), page: 'SocketPage' },
     { title: 'other', desc: 'KV 存储等其它工具', icon: $r('app.media.tips'), page: 'KvPage' },
   ];
   private toolBar: ToolbarItem[] = this.demos.map((item: DemoEntry): ToolbarItem => {
@@ -61,6 +63,8 @@ struct Home {
       Welcome()
     } else if (name === "IndexPage") {
       Index()
+    } else if (name === "SocketPage") {
+      SocketPage()
     }
   }
 

@@ -16,6 +16,13 @@
  *   /silent  不回复应用层心跳 'ping'(用于应用层心跳超时测试),协议层 Ping 仍回 Pong
  *   /nopong  不回复协议层 Ping 帧(用于系统心跳 pingInterval/pongTimeout 测试),其余同 /echo
  *   /auth    要求请求头 authorization: Bearer ef-token 且子协议 ef.v1,否则返回 401 拒绝握手
+ *   /demo    演示页(SocketPage)使用,同 /echo,另外:
+ *              连上后推送 {"type":"notice","text":"欢迎..."}
+ *              收到 {"type":"chat","text":x} 时以服务端身份回复 {"type":"chat","from":"server","text":"收到「x」"}
+ *   所有路径通用的演示指令:
+ *              {"cmd":"notice","text":"..."}           推送一条 {"type":"notice"} 通知
+ *              {"cmd":"mute","ms":20000}               ms 内不回复任何消息(含应用层 pong 和协议层 Pong),模拟心跳不回
+ *              {"cmd":"pause","ms":8000}               主动断开当前连接,并在 ms 内拒绝该路径的新连接(返回 503),模拟服务端宕机
  *   GET /stats  返回连接统计 JSON
  */
 import http from 'node:http';
@@ -26,6 +33,8 @@ const portArg = process.argv.indexOf('--port');
 const PORT = portArg > 0 ? Number(process.argv[portArg + 1]) : 18092;
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const stats = { connections: 0, open: 0, byPath: {}, received: 0 };
+/** 各路径暂停服务截止时间(pause 指令) */
+const pausedUntil = {};
 
 function log(...args) {
   console.log(new Date().toISOString().slice(11, 23), ...args);
@@ -62,6 +71,8 @@ function handleConnection(socket, req, url) {
   let fragments = [];
   let fragOpcode = 0;
   let closed = false;
+  let mutedUntil = 0;
+  const muted = () => Date.now() < mutedUntil;
 
   const sendText = (text) => !closed && socket.write(encodeFrame(0x1, Buffer.from(text, 'utf8')));
   const sendBinary = (buf) => !closed && socket.write(encodeFrame(0x2, buf));
@@ -77,6 +88,10 @@ function handleConnection(socket, req, url) {
 
   const onText = (text) => {
     stats.received++;
+    if (muted()) {
+      log(`#${id} muted, ignore ${text.slice(0, 40)}`);
+      return;
+    }
     if (text === 'ping') {
       if (path !== '/silent') sendText('pong');
       return;
@@ -108,6 +123,18 @@ function handleConnection(socket, req, url) {
           sendBinary(buf);
           return;
         }
+        case 'notice':
+          sendText(JSON.stringify({ type: 'notice', text: json.text || '这是一条服务端通知' }));
+          return;
+        case 'mute':
+          mutedUntil = Date.now() + (Number(json.ms) || 20000);
+          log(`#${id} mute ${json.ms}ms`);
+          return;
+        case 'pause':
+          pausedUntil[path] = Date.now() + (Number(json.ms) || 8000);
+          log(`pause ${path} ${json.ms}ms`);
+          sendClose(4001, 'server paused');
+          return;
         case 'info':
           sendText(JSON.stringify({
             type: 'info', path, query: Object.fromEntries(url.searchParams),
@@ -116,6 +143,10 @@ function handleConnection(socket, req, url) {
           }));
           return;
       }
+    }
+    if (path === '/demo' && json && json.type === 'chat') {
+      setTimeout(() => sendText(JSON.stringify({ type: 'chat', from: 'server', text: `收到「${json.text}」` })), 300);
+      return;
     }
     sendText(text);
   };
@@ -132,7 +163,7 @@ function handleConnection(socket, req, url) {
       return;
     }
     if (opcode === 0x9) {
-      if (path === '/nopong') {
+      if (path === '/nopong' || muted()) {
         log(`#${id} ping ignored`);
       } else {
         socket.write(encodeFrame(0xA, payload));
@@ -157,6 +188,9 @@ function handleConnection(socket, req, url) {
     }
   };
 
+  if (path === '/demo') {
+    sendText(JSON.stringify({ type: 'notice', text: `欢迎连接 ef_socket 演示服务(连接 #${id})` }));
+  }
   socket.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
     while (buffer.length >= 2) {
@@ -205,9 +239,14 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', (req, socket) => {
   const url = new URL(req.url, 'http://localhost');
   const key = req.headers['sec-websocket-key'];
-  const known = ['/echo', '/silent', '/nopong', '/auth'];
+  const known = ['/echo', '/silent', '/nopong', '/auth', '/demo'];
   if (!key || !known.includes(url.pathname)) {
     socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
+  if (Date.now() < (pausedUntil[url.pathname] || 0)) {
+    log(`reject ${url.pathname} (paused)`);
+    socket.end('HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n');
     return;
   }
   const protocol = req.headers['sec-websocket-protocol'];

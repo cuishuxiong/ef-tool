@@ -154,6 +154,7 @@ export class EfSocket {
   private binaryListeners: Array<(data: ArrayBuffer) => void> = [];
   private errorListeners: Array<(err: EfSocketError) => void> = [];
   private typeListeners: Map<string, Array<(data: Object) => void>> = new Map();
+  private logListeners: Array<(content: string) => void> = [];
 
   private constructor(options: efSocketConfig.options) {
     this.opts = options;
@@ -501,6 +502,19 @@ export class EfSocket {
   }
 
   /**
+   * 订阅运行日志(状态变化、心跳收发、第几次重连及等待时长、离线队列入队/补发等),便于调试和在页面上展示
+   * 不受log配置影响,log配置只控制是否打印到hilog
+   * @param callback 回调,参数为中文日志内容
+   * @returns 取消订阅的方法
+   */
+  onLog(callback: (content: string) => void): EfSocketOff {
+    this.logListeners.push(callback);
+    return () => {
+      this.logListeners = this.logListeners.filter((item) => item !== callback);
+    };
+  }
+
+  /**
    * 取消某个type的全部订阅
    * @param type 消息类型
    */
@@ -642,6 +656,13 @@ export class EfSocket {
     this.connectTimer = -1;
     this.retries = 0;
     this.setState('open');
+    if (!this.hbEnable) {
+      this.log('连接成功,未开启心跳');
+    } else if (this.hbMode === 'system') {
+      this.log(`连接成功,使用系统心跳(每${Math.round(this.hbInterval / 1000)}秒Ping一次,由系统收发,应用无感知)`);
+    } else {
+      this.log(`连接成功,使用应用层心跳(每${this.hbInterval}毫秒发送'${this.hbMessage}')`);
+    }
     this.resolveWaiters({ data: true });
     //开始应用层心跳
     this.startHeartbeat();
@@ -728,6 +749,7 @@ export class EfSocket {
     }
     //过滤应用层心跳回复
     if (this.hbEnable && this.hbMode === 'app' && (msg.text === this.hbPong || msg.type === this.hbPong)) {
+      this.log(`收到心跳回复'${this.hbPong}'`);
       return;
     }
     //分发给所有消息监听
@@ -830,6 +852,7 @@ export class EfSocket {
     }
     this.flushing = true;
     let total = this.queue.length;
+    this.log(`开始补发离线消息,共${total}条`);
     try {
       while (this.queue.length > 0 && this.curState === 'open') {
         let err = await this.sendRaw(this.queue[0]);
@@ -867,6 +890,7 @@ export class EfSocket {
       return;
     }
     let gen = this.gen;
+    this.log(`发送心跳'${this.hbMessage}'`);
     this.sendRaw(this.hbMessage);
     if (this.hbTimeoutTimer === -1) {
       this.hbTimeoutTimer = setTimeout(() => {
@@ -1122,6 +1146,9 @@ export class EfSocket {
    * @param content 内容
    */
   private log(content: string): void {
+    this.logListeners.forEach((cb) => {
+      EfSocket.safeCall(() => cb(content));
+    });
     if (this.opts.log) {
       hilog.info(0x0000, 'EfSocket', '[%{public}s] %{public}s', this.name, content);
     }
