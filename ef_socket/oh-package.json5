@@ -1,0 +1,30 @@
+{
+  "name": "@yunkss/ef_socket",
+  "version": "1.0.0",
+  "keywords": [
+    "eftool",
+    "websocket",
+    "socket",
+    "长连接",
+    "心跳",
+    "断线重连",
+    "离线消息",
+    "IM",
+    "推送",
+    "EfSocket"
+  ],
+  "author": {
+    "name": "csx",
+    "url": "https://gitee.com/yunkss"
+  },
+  "description": "eftool的WebSocket长连接封装包,封装了心跳保活,断线自动重连,网络恢复立即重连,离线消息队列,JSON自动解析与按type分发,多连接管理,前后台切换策略,一行代码即可建立稳定的长连接.",
+  "main": "Index.ets",
+  "repository": "https://gitee.com/yunkss/ef-tool.git",
+  "license": "Apache-2.0",
+  "homepage": "https://gitee.com/yunkss",
+  "dependencies": {
+    "@yunkss/ef_core": "2.0.0"
+  },
+  "devDependencies": {},
+  "dynamicDependencies": {}
+}
