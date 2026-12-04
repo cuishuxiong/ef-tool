@@ -1,0 +1,21 @@
+server:
+  port: 18093
+
+ef:
+  secure:
+    # 握手地址
+    handshake-path: /secure/handshake
+    # 不加密的路径前缀
+    excludes:
+      - /public/
+    # 会话有效期(秒)
+    session-ttl: 1800
+    # 请求时间戳允许的误差(秒)
+    time-window: 300
+    # SM2私钥(64位16进制)和公钥(04开头130位16进制);都不填时自动生成并保存到 key-file
+    # 生产环境请通过环境变量/配置中心注入,私钥不要提交到Git
+    private-key:
+    public-key:
+    key-file: ./data/ef-secure-sm2.key
+    # 演示接口(/public/demo/**:获取公钥、清空会话),生产环境请关闭
+    demo-enabled: true

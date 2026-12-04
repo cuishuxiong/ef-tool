@@ -12,6 +12,7 @@ import { CryptoRegression } from '../common/CryptoRegression';
 import { JsonRegression } from '../common/JsonRegression';
 import { AxiosRegression } from '../common/AxiosRegression';
 import { P3Regression } from '../common/P3Regression';
+import { SecureRegression } from '../common/SecureRegression';
 
 @Entry
 @Component
@@ -134,6 +135,15 @@ struct DevVerify {
           this.result = 'rcp回归执行中...';
           try {
             this.result = await RcpRegression.run(AppConfig.MOCK_URL);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button('secure回归').id('secureRegression').onClick(async () => {
+          this.result = 'secure回归执行中...';
+          try {
+            this.result = await SecureRegression.run();
           } catch (e) {
             let err = e as Error;
             this.result = `异常: ${err.message}\n${err.stack}`;

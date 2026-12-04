@@ -116,5 +116,9 @@
       name: 'ef_ai',
       srcPath: './ef_ai',
     },
+    {
+      name: 'ef_secure',
+      srcPath: './ef_secure',
+    },
   ],
 }
