@@ -3,6 +3,7 @@ import { Index } from './Index';
 import { KvPage } from './KvPage';
 import { RcpPage } from './RcpPage';
 import { Welcome } from './Welcome';
+import { AiPage } from './AiPage';
 
 interface DemoEntry {
   title: string;
@@ -29,6 +30,7 @@ struct Home {
     { title: 'efAxios', desc: 'axios 请求、动态公共头、拦截器', icon: $r('app.media.notice'), page: 'WelcomePage' },
     { title: 'efCrypto', desc: 'AES/SM2/SM4/RSA 等加解密', icon: $r('app.media.dian'), page: 'CryptoPage' },
     { title: 'other', desc: 'KV 存储等其它工具', icon: $r('app.media.tips'), page: 'KvPage' },
+    { title: 'efAi', desc: '大模型对话:流式输出、思考模型、多轮会话', icon: $r('app.media.info'), page: 'AiPage' },
   ];
   private toolBar: ToolbarItem[] = this.demos.map((item: DemoEntry): ToolbarItem => {
     return {
@@ -61,6 +63,8 @@ struct Home {
       Welcome()
     } else if (name === "IndexPage") {
       Index()
+    } else if (name === "AiPage") {
+      AiPage()
     }
   }
 

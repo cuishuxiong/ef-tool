@@ -8,5 +8,5 @@
 * 提供chat一次性对话、chatStream流式对话(可取消),思考内容(reasoning_content)单独回调,返回token用量
 * 提供session多轮会话,自动保存历史,可限制保留轮数
 * 支持函数调用(tools),只返回tool_calls不自动执行,addToolResult回传结果
-* 新增EfStreamText流式文本组件,自动滚动到底部,生成中显示闪烁光标
+* 新增EfStreamText流式文本组件,自动滚动到底部,生成中显示闪烁光标;scrollable传false可放进聊天气泡,高度跟随内容
 * 错误信息翻译为中文并给出修改建议(401/402/404/429/5xx/超时/中途断开等)

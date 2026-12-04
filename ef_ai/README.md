@@ -316,6 +316,19 @@ EfAi.create({ baseURL: 'https://你的服务器/ai', headers: { 'token': '用户
     //placeholder 生成中且还没有内容时的提示,默认"思考中..."
     //autoScroll 是否自动滚到底部,默认true;用户手动往上翻时不会被拉回,翻回底部后恢复
     //contentPadding 内边距,默认12
+    //scrollable 是否自带滚动,默认true(填满父容器);放进聊天气泡/列表时传false,高度跟随内容,由外层列表滚动
+```
+
+聊天气泡用法(完整聊天页面见示例工程 entry/src/main/ets/pages/AiPage.ets):
+
+```
+    List() {
+      ForEach(this.items, (item: ChatItem) => {
+        ListItem() {
+          EfStreamText({ text: item.text, reasoning: item.reasoning, generating: item.generating, scrollable: false })
+        }
+      }, (item: ChatItem) => item.id.toString())
+    }
 ```
 
 > 组件不做Markdown渲染,需要Markdown时推荐搭配中心仓的[lv-markdown-in](https://ohpm.openharmony.cn/#/cn/detail/@luvi%2Flv-markdown-in)使用,把answer传给它即可

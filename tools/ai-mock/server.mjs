@@ -23,6 +23,7 @@
  *     mock-drop      返回两段后断开,没有 finish_reason 和 [DONE]
  *     mock-slow      慢速返回,用于测试取消
  *     mock-stream-error 流中返回 {"error":{...}}
+ *     mock-demo-chat / mock-demo-reasoner  给 demo 的 AiPage 用:回答较长、逐字慢速输出,reasoner 先输出思考过程
  *
  * 三、真实 DeepSeek 转发(可选,只在本机临时使用)
  *   DEEPSEEK_API_KEY=sk-xxx node tools/ai-mock/server.mjs
@@ -196,6 +197,31 @@ async function chatCompletions(req, res) {
       id: 'chatcmpl-mock', object: 'chat.completion', created: 1, model,
       choices: [{ index: 0, message, finish_reason: finish }], usage: usage(count * 10, 20, model === 'mock-reasoner' ? 8 : 0)
     });
+  }
+
+  // demo 页面(AiPage)用的模拟模型:像真实大模型一样逐字输出
+  if (model.startsWith('mock-demo') && body.stream) {
+    const rounds = body.messages.filter((m) => m.role === 'user').length;
+    const q = String(last.content ?? '').slice(0, 30);
+    const think = `用户问的是「${q}」。\n这是第 ${rounds} 轮对话,前面的历史会一起带上。\n先梳理要点,再组织成简短的回答。`;
+    const text = `(本地模拟回答)你问的是「${q}」。\n这是本次会话的第 ${rounds} 轮,共带上 ${count} 条消息,说明多轮会话的历史已经自动带上。\n` +
+      'ef_ai 会把服务端返回的内容一段一段推给你,页面用 EfStreamText 边收边显示,生成中可以随时点「停止」。';
+    sseHead(res);
+    let closedDemo = false;
+    req.on('close', () => { closedDemo = true; });
+    const ev = [chunk(model, { role: 'assistant', content: '' })];
+    if (model === 'mock-demo-reasoner') (think.match(/.{1,3}/gsu) || []).forEach((p) => ev.push(chunk(model, { reasoning_content: p, content: null })));
+    (text.match(/.{1,3}/gsu) || []).forEach((p) => ev.push(chunk(model, { content: p })));
+    ev.push(chunk(model, {}, 'stop'));
+    if (usageOn) ev.push({ id: 'chatcmpl-mock', object: 'chat.completion.chunk', created: 1, model, choices: [],
+      usage: usage(count * 12, text.length, model === 'mock-demo-reasoner' ? think.length : 0) });
+    ev.push('data: [DONE]\n\n');
+    for (const item of ev) {
+      if (closedDemo) return;
+      await writeEvents(res, [item], 150);
+    }
+    res.end();
+    return;
   }
 
   // 流式
