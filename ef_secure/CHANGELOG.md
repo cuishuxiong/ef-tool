@@ -11,3 +11,4 @@
 * 新增EfTlcp.request国密HTTPS(TLCP)请求,封装@ohos.net.http的sslType:'TLCP'(需API20+,低版本返回中文错误),EfTlcp.prepareCert把rawfile证书复制到沙箱
 * 配套Java服务端tools/ef-secure-java(Spring Boot + BouncyCastle 1.76),一个Filter自动解密/验签/防重放/加密响应
 * 所有错误都以EfRcpResponse.error返回中文说明,不抛异常
+* 新增onTrace调试回调(默认关闭),可拿到握手、实际发出的密文报文、服务端拒绝原因,用于演示和联调

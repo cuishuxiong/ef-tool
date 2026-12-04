@@ -3,6 +3,7 @@ import { Index } from './Index';
 import { KvPage } from './KvPage';
 import { RcpPage } from './RcpPage';
 import { SocketPage } from './SocketPage';
+import { SecurePage } from './SecurePage';
 import { Welcome } from './Welcome';
 import { AiPage } from './AiPage';
 
@@ -30,8 +31,9 @@ struct Home {
     { title: 'efUI', desc: 'Toast/Dialog/Loading/级联等 UI 组件', icon: $r('app.media.ok'), page: 'IndexPage' },
     { title: 'efAxios', desc: 'axios 请求、动态公共头、拦截器', icon: $r('app.media.notice'), page: 'WelcomePage' },
     { title: 'efCrypto', desc: 'AES/SM2/SM4/RSA 等加解密', icon: $r('app.media.dian'), page: 'CryptoPage' },
-    { title: 'efAi', desc: '大模型对话:流式输出、思考模型、多轮会话', icon: $r('app.media.info'), page: 'AiPage' },
+    { title: 'efAi 大模型对话', desc: '大模型对话:流式输出、思考模型、多轮会话', icon: $r('app.media.info'), page: 'AiPage' },
     { title: 'efSocket 长连接', desc: 'WebSocket 心跳、断线重连、离线队列、按 type 分发', icon: $r('app.media.info'), page: 'SocketPage' },
+    { title: 'efSecure 国密安全通信', desc: 'SM2握手、SM4加密、防篡改防重放、TLCP', icon: $r('app.media.ok'), page: 'SecurePage' },
     { title: 'other', desc: 'KV 存储等其它工具', icon: $r('app.media.tips'), page: 'KvPage' },
   ];
   private toolBar: ToolbarItem[] = this.demos.map((item: DemoEntry): ToolbarItem => {
@@ -69,6 +71,8 @@ struct Home {
       SocketPage()
     } else if (name === "AiPage") {
       AiPage()
+    } else if (name === "SecurePage") {
+      SecurePage()
     }
   }
 
