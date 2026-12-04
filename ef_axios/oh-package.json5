@@ -13,7 +13,10 @@
     "formData",
     "axios"
   ],
-  "author": "csx",
+  "author": {
+    "name": "csx",
+    "url": "https://gitee.com/yunkss"
+  },
   "description": "eftool的efAxios网络请求封装包,二次封装了axios的统一请求拦截,上传,下载,post,get以及传输加密等提供一系列快捷操作方法.",
   "main": "Index.ets",
   "repository": "https://gitee.com/yunkss/ef-tool.git",

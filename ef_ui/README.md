@@ -1,6 +1,6 @@
 # <center>ef_ui</center>
 
-# <center>V2.0.0(API18+)</center>
+# <center>V2.0.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -41,52 +41,6 @@
 | Cascade          | 提供省市区级联选择组件      |
 | SelectUtil       | 提供选择弹出工具类        |
 
-## 🚀2.0.0 新增与变更
-
-> 最低兼容 API 18，使用 API 26 编译和真机验证。需要先在 UIAbility 中初始化 `EfContext`（见 ef_core 文档）。
-
-### Toast 样式
-
-```ts
-ToastUtil.showToast('自定义样式', {
-  backgroundColor: '#E6000000', // 设置背景色时自动关闭模糊
-  textColor: Color.White,
-  offset: { dx: 0, dy: -40 },
-  shadow: ShadowStyle.OUTER_DEFAULT_SM
-});
-```
-
-### Dialog 圆角、宽度、背景色
-
-```ts
-DialogUtil.showAlertDialog({
-  title: '提示',
-  msg: '圆角 Alert',
-  cornerRadius: 8,
-  width: 320,
-  backgroundColor: '#FFF3E0'
-});
-```
-
-系统的 `showDialog` 本身不支持圆角，需要圆角请用 `showAlertDialog`；`showDialog` 支持 `backgroundColor`、`shadow`。
-
-### 状态栏
-
-```ts
-await new ImmersionUtil().setStatusBar({ backgroundColor: '#FF5722', contentColor: '#FFFFFF', visible: true });
-const avoid = new ImmersionUtil().getAvoidHeight(); // { statusBar, navigationIndicator }，单位 px
-```
-
-### 其他
-
-- Loading 文案支持 `ResourceStr`，可以传 `$r()` 做多语言
-- 级联选择器支持只有两级的地区（如“台湾省/新北市”）；弹出层改为 `bindSheet`
-- LoadingUtil 不再打开两次；平板上子窗口 Alert/Loading 限宽居中
-- `ExceptionUtil` 新增 `onClickCallBack`。API 26 上系统 `ExceptionPrompt` 点左侧文字不会触发 `onActionTextClick`（系统组件行为），请用 `onClickCallBack`
-- 出现 `Unknown resource name` 时，请确认包写在 `dependencies` 而不是 `devDependencies`
-
-完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
-
 ## 📦安装
 
 ### 🍊ohpm
@@ -101,13 +55,15 @@ ohpm install @yunkss/ef_ui
 
 > ef_ui依赖于ef_json,故将依赖引入为dependencies方式,即开发者在使用ef_ui时无需自行引入ef_json,ef_ui会自动下载对应依赖版本
 > 但如果开发者自身业务需要使用JSON相关内容，则仍需要自行引入ef_json
+> 2.0.0起最低兼容API18,API12~17请继续使用1.x版本;使用前需在UIAbility中初始化EfContext(见ef_core)
+> 出现Unknown resource name时,请确认ef_ui配置在dependencies而非devDependencies中
 
 ## 📦使用
 
 ### 1.在项目中引入插件
 
 ```
-import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
+import { Cascade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
 
 类按需引入,项目需要使用那个就引入
@@ -116,11 +72,11 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 
 #### 1.AuthUtil的方法
 
-* checkPermissions 校验是否已授权 【异步方法】
+* checkPermissions 校验是否已授权 【同步方法】
 
 ```
     //单次校验一个权限,入参为需要校验的权限
-    let result = await AuthUtil.checkPermissions('ohos.permission.APPROXIMATELY_LOCATION');
+    let result = AuthUtil.checkPermissions('ohos.permission.APPROXIMATELY_LOCATION');
     if (!result) {
      //此处可调用拉起授权方法
      ToastUtil.showToast('用户未授权~');
@@ -242,9 +198,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     let bufferImg = new ArrayBuffer(40960000);
     //调起拍照
     let res = await CameraUtil.picker();
-    if (res.getSuccess()) {
-      //此处只是举例操作
-      let str = res.getDataRow().resultUri;
+    if (res.resultUri) {
+      //此处只是举例操作,res为cameraPicker.PickerResult
+      let str = res.resultUri;
       let fileUriObject = new fileUri.FileUri(str);
       let name = fileUriObject.name;
       let file = fs.openSync(str, fs.OpenMode.READ_ONLY);
@@ -360,6 +316,30 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
   .margin({ bottom: this.bottomRectHeight })
 ```
 
+* setStatusBar 设置状态栏(2.0.0+) 【异步方法】
+
+```
+   //参数详解
+   options:{
+    backgroundColor:状态栏背景色,
+    contentColor:状态栏文字/图标颜色,如深色背景传'#FFFFFF',
+    visible:是否显示状态栏
+   }
+   windowStage:可不传,不传时使用immersiveWindow缓存的windowStage,都没有时取当前最上层窗口
+   //示例
+   await new ImmersionUtil().setStatusBar({ backgroundColor: '#FF5722', contentColor: '#FFFFFF', visible: true });
+```
+
+* getAvoidHeight 获取状态栏和底部导航条高度,单位px(2.0.0+)
+
+```
+   //返回值 { statusBar:状态栏高度, navigationIndicator:底部导航条高度 }
+   //windowStage可不传,不传时使用immersiveWindow缓存的windowStage,都没有时返回均为0
+   let avoid = new ImmersionUtil().getAvoidHeight();
+   //设置给对应的外层容器组件即可
+   .padding({ top: avoid.statusBar + 'px', bottom: avoid.navigationIndicator + 'px' })
+```
+
 #### 6.LocationUtil位置工具类
 
 * getGeoLocation 获取用户当前定位-逆编码后的位置(会申请APPROXIMATELY_LOCATION和LOCATION权限)
@@ -367,8 +347,8 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
   //注意APPROXIMATELY_LOCATION和LOCATION权限需要配置到项目的module.json5文件的requestPermissions中
   //需要获取用户当前定位的中文位置信息时调用,返回格式如北京市海淀区xxx街道xxxx号
-  let result = await LocationUtil.getGeoLocationAll();
-  this.message = result.getDataRow();
+  //返回值为逆编码后位置对象的json字符串,失败时为失败原因
+  this.message = await LocationUtil.getGeoLocation();
 ```
 
 * address2Location 地理逆编码,将地理描述转换为具体坐标-无需申请定位权限
@@ -376,7 +356,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
    //已有详细地址需要编码为坐标信息时调用
    let res = await LocationUtil.address2Location('北京市顺义区后沙峪裕祥花园');
-   this.message = res.getDataRow().latitude + '-------' + res.getDataRow().longitude;
+   this.message = res.latitude + '-------' + res.longitude;
 ```
 
 * geoConvert 地理逆编码,转换为中文-无需申请定位权限
@@ -393,8 +373,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 
 ```
    //在需要获取当前国家编码时调用
-   let res = await LocationUtil.getCountryCode();
-   this.message = res.getDataRow();
+   this.message = await LocationUtil.getCountryCode();
 ```
 
 * 示例
@@ -402,12 +381,11 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
   //方法
   async geoLocation() {
-    let result = await LocationUtil.getGeoLocation();
-    this.message = result.getDataRow();
+    this.message = await LocationUtil.getGeoLocation();
   }
   async add2location() {
     let res = await LocationUtil.address2Location('北京市顺义区后沙峪裕祥花园');
-    this.message = res.getDataRow().latitude + '-------' + res.getDataRow().longitude;
+    this.message = res.latitude + '-------' + res.longitude;
   }
   async geoConvert() {
     let result = await LocationUtil.geoConvert(40.102248232795134, 116.54190501929297);
@@ -416,8 +394,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     }
   }
   async getCountryCode() {
-    let res = await LocationUtil.getCountryCode();
-    this.message = res.getDataRow();
+    this.message = await LocationUtil.getCountryCode();
   }
   //UI
   Button('获取当前定位').margin({ bottom: '10vp' }).onClick(() => {
@@ -533,7 +510,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
      isOngoing: true,
      isStopwatch: true,
      label: '图片通知',
-     picture: await image.createImageSource((getContext(this) as common.UIAbilityContext).resourceManager.getMediaContentSync($r("app.media.startIcon"))
+     picture: await image.createImageSource(this.getUIContext().getHostContext()!.resourceManager.getMediaContentSync($r("app.media.startIcon"))
        .buffer).createPixelMap(),
      callBack: (noticeId: number) => {
        ToastUtil.showToast('通知推送成功:' + noticeId);
@@ -601,7 +578,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
      let bufferImg: ArrayBuffer = new ArrayBuffer(40960000);
      //拉起选择文件
-     await PickerUtil.selectFile({
+     await PickerUtil.selectFileCallBack({
       selectCallBack:(list)=>{
         //此处只是举例操作
         list.forEach(item => {
@@ -621,9 +598,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     //拉起选择文件
     let result = await PickerUtil.selectFile();
     let bufferImg: ArrayBuffer = new ArrayBuffer(40960000);
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       list.forEach(item => {
         //此处只是举例操作
         let fileUriObject = new fileUri.FileUri(item);
@@ -640,7 +617,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     let bufferImg: ArrayBuffer = new ArrayBuffer(40960000);
     //拉起照片和视频选择
-    await PickerUtil.selectAudioCallBack({
+    await PickerUtil.selectPhotoVideoCallBack({
       selectCallBack:(list)=>{
         //此处只是举例操作
         list.forEach(item => {
@@ -660,9 +637,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     //拉起选中照片
     let result = await PickerUtil.selectPhotoVideo();
     let bufferImg: ArrayBuffer = new ArrayBuffer(40960000);
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       list.forEach(item => {
         //此处只是举例操作
         let fileUriObject = new fileUri.FileUri(item);
@@ -696,12 +673,12 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 * selectAudio 拉起picker选择音频 - 返回值方式
 
 ```
-    /拉起选择音频
+    //拉起选择音频
     let result = await PickerUtil.selectAudio();
     let bufferImg: ArrayBuffer = new ArrayBuffer(409600000);
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       list.forEach(item => {
         //此处只是举例操作
         let fileUriObject = new fileUri.FileUri(item);
@@ -718,8 +695,8 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     //拉起选择联系人picker 默认多选
     let result = await PickerUtil.selectContact();
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    if (result.length > 0) {
+      let list = result;
       let str = JSONArray.toJSONString(list);
       this.msg = str;
     }
@@ -732,9 +709,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     //拉起选择文件
     let result = await PickerUtil.selectFile();
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       let item = list[0];
       await PreviewUtil.previewTxt(item);
     }
@@ -745,9 +722,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     //拉起选择文件
     let result = await PickerUtil.selectFile();
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       let item = list[0];
       await PreviewUtil.previewHtml(item);
     }
@@ -758,9 +735,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     //拉起选择文件
     let result = await PickerUtil.selectPhotoVideo();
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       let item = list[0];
       await PreviewUtil.previewImage(item);
     }
@@ -771,9 +748,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     //拉起选择文件
     let result = await PickerUtil.selectPhotoVideo();
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       let item = list[0];
       await PreviewUtil.previewVideo(item);
     }
@@ -784,9 +761,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     //拉起选择文件
     let result = await PickerUtil.selectAudio();
-    //判断是否成功
-    if (result.getSuccess()) {
-      let list = result.getDataTable();
+    //返回值为选中的uri数组
+    if (result.length > 0) {
+      let list = result;
       let item = list[0];
       await PreviewUtil.previewAudio(item);
     }
@@ -796,8 +773,8 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 
 ```
   let res = await PreviewUtil.canPreview('http://124.71.72.144:8801/mbank/dist/121.gif');
-  //res.success为true表示可以预览,否则为不可预览,注意预览的为文件uri地址,而非网络地址
-  this.msg = res.getMsg();
+  //res为true表示可以预览,否则为不可预览,注意预览的为文件uri地址,而非网络地址
+  this.msg = res ? '可以预览' : '不可预览';
 ```
 
 #### 10.WindowUtil窗口工具类
@@ -857,7 +834,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     入參
     options: {
-      title:标题 默认为温馨提示,
+      title:标题 默认为操作菜单,
       btn:需要显示的菜单项,最大支持6个,
       showInSubWindow:某弹框需要显示在主窗口之外时，是否在子窗口显示此弹窗,
       isModal:弹窗是否为模态窗口，模态窗口有蒙层，非模态窗口无蒙层
@@ -884,7 +861,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 ```
     入參
     options: {
-      title:标题,
+      title:标题 默认为操作菜单,
       btn:菜单字符串数组 最多6个,
       clickCallBack:点击菜单回调函数，默认传回当前点击菜单项,
       showInSubWindow:某弹框需要显示在主窗口之外时，是否在子窗口显示此弹窗
@@ -1000,7 +977,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 
 ```
     Button("显示Alert").margin({ bottom: '10vp' }).onClick(() => {
-      this.index = true;
+      this.showAlert = true;
     })
 ```
 
@@ -1069,7 +1046,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 
 #### 14.DialogUtil的方法
 
-* showDialog 弹出一个Dialog提示框
+* showDialog 弹出一个Dialog提示框(2.0.0有改动)
 
 ```
     入參
@@ -1083,7 +1060,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
      isModal:弹窗是否为模态窗口,
      offset:弹窗相对alignment所在位置的偏移量,
      okCallBack:确定按钮事件,
-     cancelCallBack:取消按钮事件,不传入cancelCallBack则显示一个按钮
+     cancelCallBack:取消按钮事件,不传入cancelCallBack则显示一个按钮,
+     backgroundColor:弹窗背景色,设置后自动关闭背景模糊(2.0.0+),
+     shadow:弹窗阴影(2.0.0+)
     }
     Button("dialog").margin({ bottom: '10vp' }).onClick(() => {
      DialogUtil.showDialog({
@@ -1110,7 +1089,9 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     })
 ```
 
-* showAlertDialog 弹出一个警告提示框
+> 系统的showDialog本身不支持圆角,需要圆角请使用showAlertDialog
+
+* showAlertDialog 弹出一个警告提示框(2.0.0有改动)
 
 ```
     入參
@@ -1124,7 +1105,10 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
      gridCount:宽度所占用栅格数默认为10,
      offset:弹窗相对alignment所在位置的偏移量,
      buttons:弹框按钮集合,
-     maskRect:弹窗遮蔽层区域
+     maskRect:弹窗遮蔽层区域,
+     cornerRadius:弹窗圆角,如16或{ topLeft: 16, topRight: 16, bottomLeft: 0, bottomRight: 0 }(2.0.0+),
+     width:弹窗宽度(2.0.0+),
+     backgroundColor:弹窗背景色,设置后自动关闭背景模糊(2.0.0+)
     }
     buttons:AlertDialogBtn 弹框按钮类只允许有两个第一个为确认按按,第二个为取消按钮
     buttons的类型
@@ -1141,7 +1125,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
       {
         value:取消按钮文本默认为取消,
         fontColor:文本颜色默认为#fff,
-        backgroundColor:背景颜色默认值为#dcdfe6,
+        backgroundColor:背景颜色默认值为#606266,
         callBack:取消按钮回调事件,
         enabled:点击Button是否响应,
         defaultFocus:设置Button是否是默认焦点,
@@ -1165,11 +1149,19 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
        { callBack: this.cancel }
      ]
    });
+   //设置圆角、宽度、背景色(2.0.0+)
+   DialogUtil.showAlertDialog({
+     title: '提示',
+     msg: '圆角 Alert',
+     cornerRadius: 8,
+     width: 320,
+     backgroundColor: '#FFF3E0'
+   });
 ```
 
 #### 15.ExceptionUtil的方法
 
-* 入参介绍
+* 入参介绍(2.0.0有改动)
 
 ```
     PromOptions 异常提示框入参实体
@@ -1179,7 +1171,11 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
         actionText:指定当前异常提示的右侧图标按钮的文字,
         clickCallBack:点击弹框按钮回调函数
     }
+    onClickCallBack:点击回调函数,与options同级,传入后优先于options.clickCallBack(2.0.0+)
 ```
+
+> options经@Prop深拷贝后其中的clickCallBack可能丢失,2.0.0起推荐使用onClickCallBack
+> 系统ExceptionPrompt点击左侧文字不会触发onActionTextClick,为系统组件行为,请通过onClickCallBack的index区分
 
 * 初始化
 
@@ -1198,6 +1194,14 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     })
     clickCallBack中的入参
     1.index为0表示点击了左侧文字,为1表示点击了右侧图标,根据情况进行业务处理
+    //推荐写法(2.0.0+)
+    ExceptionUtil({
+      options: { show: this.showException },
+      onClickCallBack: (index: number) => {
+        ToastUtil.showToast("点击了" + index);
+        this.showException = false;
+      }
+    })
 ```
 
 * 显示提示框
@@ -1248,6 +1252,8 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
        options: { show: this.showLoading, alignment: DialogAlignment.Top, content: '更改了加载提示...' }
     });
 ```
+
+> 2.0.0起修复show执行两次的问题;初始化时show为true会直接打开,组件销毁时自动关闭
 
 * show 显示加载框
 
@@ -1338,19 +1344,32 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
 
 #### 18.ToastUtil的方法
 
-* showToast 弹出文本消息提示框
+* showToast 弹出文本消息提示框(2.0.0有改动)
 
 ```
   入参
   msg:提示消息
   options: {
-    duration:'',
-    bottom:'',
-    showMode:0
-  }  提示参数duration为显示时长，bottom为距离底部位置,showMode设置弹窗是否显示在应用之上0内,1上
+    duration:显示时长默认2000,
+    bottom:距离底部位置默认20vp,
+    showMode:设置弹窗是否显示在应用之上0内,1上,默认0,
+    alignment:对齐方式默认Alignment.Center(2.0.0有改动,传0即TopStart也可生效),
+    offset:相对alignment的偏移(2.0.0+),
+    backgroundColor:背景色,设置后默认关闭背景模糊(2.0.0+),
+    textColor:文字颜色(2.0.0+),
+    backgroundBlurStyle:背景模糊材质(2.0.0+),
+    shadow:阴影(2.0.0+)
+  }
   示例
   ToastUtil.showToast('提示信息');//使用默认参数
   ToastUtil.showToast('duration:4000,bottom:50vp', { duration: 4000, bottom: '50vp', showMode: 1 });//修改参数
+  //自定义样式(2.0.0+)
+  ToastUtil.showToast('自定义样式', {
+    backgroundColor: '#E6000000',
+    textColor: Color.White,
+    offset: { dx: 0, dy: -40 },
+    shadow: ShadowStyle.OUTER_DEFAULT_SM
+  });
 ```
 
 #### 19.WinDialogUtil 以窗口方式弹出框工具类
@@ -1362,13 +1381,15 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     options:{
         title:提醒标题默认为温馨提示,
         content:提示框内容,
-        okText:确认文本默认为确认,
+        okText:确认文本默认为确定,
         cancelText:取消文本默认为取消,
         okCallBack:确认回调函数, //如果isAutoClose为false时,将返回当前弹窗的唯一编码winName,用于后续手动关闭
         cancelCallBack:取消回调函数,
         isAutoClose?: 是否自动关闭弹框默认为true(1.1.13+)
     }
 ```
+
+> 2.0.0起平板/折叠屏等宽屏上弹框限宽居中,不再铺满整屏
 
 * 显示提示框(支持弹出多个1.1.13+)
 
@@ -1496,9 +1517,13 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
   @Observed
   export class efLoadingOptions {
     /**
-     * 加载内容
+     * 加载内容,支持ResourceStr可传$r()做多语言(2.0.0有改动)
      */
-    @Track content: string = '';
+    @Track content: ResourceStr = '';
+    /**
+     * 内容字体大小
+     */
+    @Track fontSize?: string | number;
     /**
      * loading位置
      */
@@ -1517,6 +1542,8 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
     }
   }
 ```
+
+> 2.0.0起平板/折叠屏等宽屏上弹框限宽居中,不再铺满整屏
 
 * 打开弹窗
 
@@ -1550,7 +1577,7 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
   
 ```
 
-#### 21.Cascade省市区级联
+#### 21.Cascade省市区级联(2.0.0有改动)
 
 ```
   入参  
@@ -1564,6 +1591,8 @@ import { CasCade, ToastUtil,TipsUtil,xxx} from '@yunkss/ef_ui'
   Cascade({ show: $show, callCity: $callCity, titleFontSize: 12 }).zIndex(999)
   //$callCity为调用页面传入给子组件的用于接收返回的值
 ```
+
+> 2.0.0起弹出层由Panel改为bindSheet;只有两级的地区(如台湾省/新北市)可直接完成选择,callCity返回如"台湾省/新北市"
 
 - 效果图  
   [![cascade1.th.jpg](https://z4a.net/images/2024/02/21/cascade1.th.jpg)](https://z4a.net/image/jPZx5r)

@@ -13,7 +13,10 @@
     "alert",
     "通知"
   ],
-  "author": "csx",
+  "author": {
+    "name": "csx",
+    "url": "https://gitee.com/yunkss"
+  },
   "description": "eftool的UI组件封装包,封装了常用的通知、拍照、定位、预览、全局loading、toast、alert、confirm等,提供丰富的UI组件.",
   "main": "Index.ets",
   "repository": "https://gitee.com/yunkss/ef-tool.git",

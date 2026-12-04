@@ -1,6 +1,6 @@
 # <center>ef_core</center>
 
-# <center>V2.0.0(API18+)</center>
+# <center>V2.0.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -23,11 +23,12 @@
 | CacheUtil     | 提缓存数据并且提取数据操作      |
 | GlobalContext | 提供全局网络对象上下文        |
 | GlobalThis    | 提供全局UIContext对象上下文 |
+| EfContext     | 提供统一的Context/UIContext获取(2.0.0+) |
 | cityJSON      | 提供省市区的的JSON常量      |
 | CommonConst   | 提供基础的常量            |
 | DateConst     | 提供常用的日期格式化表达式常量    |
 | RegexConst    | 提供常用的正则表达式常量       |
-| UIConst       | 提供UI常量             |
+| UiConst       | 提供UI常量             |
 | ArrayUtil     | 提供对集合的一些常用的方法      |
 | Base64Util    | 提供字符串与Base64转换方法   |
 | CharUtil      | 提供常用的字符操作          |
@@ -41,48 +42,6 @@
 | RegUtil       | 提供对于常用正则表达式的方法     |
 | StrUtil       | 提供对于字符串的操作方法       |
 
-## 🚀2.0.0 新增与变更
-
-> 最低兼容 API 18，使用 API 26 编译和真机验证。API 12～17 请继续使用 1.x。
-
-### EfContext（必须初始化）
-
-API 18 起全局 `getContext()` 已废弃，eftool 各模块统一通过 `EfContext` 获取 Context / UIContext：
-
-```ts
-import { EfContext } from '@yunkss/ef_core';
-
-export default class EntryAbility extends UIAbility {
-  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    EfContext.init(this.context);
-  }
-
-  onWindowStageCreate(windowStage: window.WindowStage): void {
-    windowStage.loadContent('pages/Index', () => {
-      EfContext.initByWindowStage(windowStage);
-    });
-  }
-}
-
-// 任意位置使用
-const ctx = EfContext.getContext();          // common.Context
-const ability = EfContext.getAbilityContext(); // common.UIAbilityContext
-const ui = EfContext.getUIContext();          // UIContext
-EfContext.isReady();                          // 是否已初始化
-```
-
-### Logger 重写
-
-- 所有级别（debug/info/warn/error/fatal）都按 1000 字符分段打印，每段带 `[L编号 i/n]`，方便在 hilog 里拼接
-- `Logger.init(prefix, ctx?, domain?)`，ctx 可以不传；`Logger.setMaxSize(n)` 修改分段长度
-- 修复 1.x 的 `info()` 不输出、未调用 `init` 时 domain 为空的问题
-
-### DateUtil.isDate
-
-8 位数字只有能组成合法的 yyyyMMdd（1900～2099）时才算日期，避免 `20241356` 之类的数字被当成日期。
-
-完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
-
 ## 📦安装
 
 ### 🍊ohpm
@@ -92,6 +51,11 @@ EfContext.isReady();                          // 是否已初始化
 ```
 ohpm install @yunkss/ef_core
 ```
+
+* 特殊说明
+
+> 2.0.0起最低兼容API18,API12~17请继续使用1.x版本
+> 使用前需在UIAbility中初始化EfContext,详见下方EfContext的方法
 
 ## 📦使用
 
@@ -178,8 +142,6 @@ import { CacheUtil, OutDTO, Logger, IdCardUtil,xxxx} from '@yunkss/ef_core'
 * setDataRow 设置单行数据
 
 * getDataTable 获取多行数据
-
-* setDataTable 设置多行数据
 
 #### 2.StringBuilder的方法
 
@@ -479,6 +441,17 @@ import { CacheUtil, OutDTO, Logger, IdCardUtil,xxxx} from '@yunkss/ef_core'
     console.log(diff + ""); //输出 70
 ```
 
+* isDate 判断字符串是否为日期格式(2.0.0有改动)
+
+> 2.0.0起8位纯数字只有能组成合法的yyyyMMdd(1900~2099)时才算日期,1.x中任意8位数字都会被当成日期
+
+```
+    console.error(DateUtil.isDate('20240105') + "")
+    // 输出 true
+    console.error(DateUtil.isDate('20241356') + "")
+    // 输出 false
+```
+
 #### 10.IdCardUtil的方法
 
 * isValidCard18 严格校验18位身份证号是否正确,校验规则如下
@@ -575,12 +548,21 @@ import { CacheUtil, OutDTO, Logger, IdCardUtil,xxxx} from '@yunkss/ef_core'
     //输出  600cddfb-1e88-4798-8987-bfb703be76ff
 ```
 
-#### 12.Logger的方法
+#### 12.Logger的方法(2.0.0有改动)
 
-* init 初始化第一个入参为应用名,第二个为域可不填
+> 2.0.0起Logger重写,所有级别(debug/info/warn/error/fatal)超过1000字符都会分段打印,每段带`[L编号 i/n]`,方便在hilog里拼接
+> 修复1.x中info()不输出以及未调用init时domain为空的问题
+
+* init 初始化(2.0.0有改动),第一个入参为日志tag默认efTool,第二个为上下文可不传,第三个为domain可不填默认0xFF00
 
 ```
     Logger.init('测试应用')   建议将该初始化方式写在EntryAbility.ets的onWindowStageCreate方法中
+```
+
+* setMaxSize 设置单条日志最大字符数,超过后自动分段打印,默认1000(2.0.0+)
+
+```
+    Logger.setMaxSize(500)
 ```
 
 * debug debug级别日志【入参为两个字符串,第一个为提示消息,第二个为错误原因】绿色
@@ -605,6 +587,12 @@ import { CacheUtil, OutDTO, Logger, IdCardUtil,xxxx} from '@yunkss/ef_core'
 
 ```
     Logger.error("error错误原因为:", 'xxxxxxxxxxxx')
+```
+
+* fatal fatal级别日志【入参为两个字符串,第一个为提示消息,第二个为错误原因】(2.0.0+)
+
+```
+    Logger.fatal("fatal错误原因为:", 'xxxxxxxxxxxx')
 ```
 
 #### 13.ObjectUtil的方法
@@ -895,6 +883,46 @@ import { CacheUtil, OutDTO, Logger, IdCardUtil,xxxx} from '@yunkss/ef_core'
     const longStr = 'This is a very long string that needs to be truncated';
     console.log(StrUtil.truncate(longStr, { length: 10 })); // 输出：'This is a ....'
     console.log(StrUtil.truncate(longStr, { length: 10, separator: ' ' })); // 输出：'This is a very...'
+```
+
+#### 18.EfContext的方法(2.0.0+)
+
+> API18起全局getContext()已废弃,eftool各模块统一通过EfContext获取Context/UIContext,使用前需在UIAbility中初始化
+
+* init 初始化Context,在UIAbility的onCreate中调用,第二个参数UIContext可不传
+
+* initByWindowStage 通过WindowStage初始化UIContext,需在windowStage.loadContent的回调中调用
+
+```
+export default class EntryAbility extends UIAbility {
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    EfContext.init(this.context);
+  }
+
+  onWindowStageCreate(windowStage: window.WindowStage): void {
+    windowStage.loadContent('pages/Index', () => {
+      EfContext.initByWindowStage(windowStage);
+    });
+  }
+}
+```
+
+* setUIContext 设置UIContext,多窗口场景可在窗口切换时更新
+
+* isReady 是否已完成初始化
+
+* getContext 获取Context(common.Context),未初始化时抛出异常
+
+* getAbilityContext 获取UIAbilityContext(common.UIAbilityContext)
+
+* getUIContext 获取UIContext,未调用initByWindowStage/setUIContext时抛出异常
+
+```
+    const ctx = EfContext.getContext();
+    const ability = EfContext.getAbilityContext();
+    const ui = EfContext.getUIContext();
+    console.error(EfContext.isReady() + "")
+    // 输出 true
 ```
 
 ## [eftool](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Feftool)工具类ohpm地址

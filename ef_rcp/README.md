@@ -1,6 +1,6 @@
 # <center>ef_rcp</center>
 
-# <center>V2.0.0(API18+)</center>
+# <center>V2.0.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -19,117 +19,12 @@
 | 模块             | 介绍                                   |
 |----------------|--------------------------------------|
 | efRcp          | 提供针对efRcp的一系列请求相关功能的配置工具类            |
+| EfRcp          | efRcp的类,可通过EfRcp.newInstance()创建独立实例(2.0.0+) |
 | efRcpConfig    | efRcp所有的相关配置命名空间                     |
 | efRcpClientApi | 提供针对于统一post,get,delete,put等请求的灵活封装   |
+| EfRcpClientApi | efRcpClientApi的类,可绑定指定EfRcp实例(2.0.0+)    |
 | EfRcpError     | efRcp的统一异常处理对象,内置toString方法          |
 | EfRcpResponse  | efRcp的统一响应对象,成功请求的数据为data异常的结果为error |
-
-## 🚀2.0.0 新增与变更
-
-> 最低兼容 API 18，使用 API 26 编译和真机验证。
-
-### ⚠️响应处理（破坏性改动）
-
-- 非 2xx 一律返回 `error`，`error.code` 为 HTTP 状态码；网络异常、超时、取消也放在 `error` 里，不再抛异常
-- 返回值按原样给：`false`/`0`/`null`/数组；204 空响应 `data` 为 `undefined`；`text/*` 返回字符串；其他类型返回 `ArrayBuffer`
-- 响应里新增 `statusCode`、`headers`
-- `downloadFile`/`downloadStream` 去掉了泛型，`data` 为文件保存路径
-
-```ts
-const res = await efRcpClientApi.get<User>({ url: '/user/1' });
-if (res.error) {
-  console.error(`${res.error.code} ${res.error.message}`);
-} else {
-  console.info(`${res.statusCode} ${JSON.stringify(res.headers)} ${res.data?.name}`);
-}
-```
-
-### 拦截器读取单个请求的自定义参数
-
-```ts
-class TagInterceptor implements rcp.Interceptor {
-  async intercept(context: rcp.RequestContext, next: rcp.RequestHandler): Promise<rcp.Response> {
-    const extra = efRcpConfig.getExtra(context.request); // 请求结束后自动清理
-    return next.handle(context);
-  }
-}
-
-efRcp.addCustomInterceptors([new TagInterceptor()]).create();
-
-let param = new efRcpConfig.requestBaseParams();
-param.url = '/api/order';
-let extra: Record<string, Object> = { 'tag': 'order' };
-param.extra = extra;
-await efRcpClientApi.get<Order>(param);
-```
-
-### 单个请求的超时、代理、Loading、进度
-
-```ts
-let param = new efRcpConfig.requestBaseParams();
-param.url = '/api/slow';
-let t = new efRcpConfig.timeout();
-t.transferMs = 60000;
-param.timeout = t;        // 大文件上传等场景单独加长超时
-param.proxy = 'no-proxy'; // 也可以传 rcp.WebProxy
-param.loading = false;    // 单个请求关闭 Loading
-param.loadingTxt = $r('app.string.loading'); // Loading 文案支持多语言
-
-// 全局
-efRcp.setProxy('system').ignoreNullParams().setLoadingContent($r('app.string.loading')).create();
-```
-
-上传/下载可以给每个请求单独设置进度回调，下载还可以自定义保存路径、在收到响应头时拿到文件大小：
-
-```ts
-let d = new efRcpConfig.downloadParams();
-d.url = '/files/big.zip';
-d.fileName = 'big.zip';
-d.filePath = EfContext.getContext().filesDir + '/download/big.zip'; // 可选,完整保存路径(含文件名);不传则保存到 filesDir/fileName
-d.onStart = (totalSize: number) => console.info(`文件大小 ${totalSize}`);
-d.onProgress = (progress: number, total: number, transferred: number) => console.info(`${progress}%`);
-const r = await efRcpClientApi.downloadFile(d); // r.data 为保存路径
-```
-
-下载会带上 token、公共头、证书配置和 Loading；目录已存在时可以重复下载。
-
-### 其他
-
-- 新增 `deleteForm`；`requestBaseParams.params` 会拼到 URL 上，可以和请求体 `query` 同时传
-- `efRcp.ignoreNullParams()` 去掉 JSON 请求体和表单里值为 null 的字段
-- 业务码拦截器支持数字/字符串/布尔类型的 code，以及 `a.b` 路径
-- 日志带 `[请求ID]` 前缀和耗时
-- 重复调用 `builder()`/`create()` 不会重复添加拦截器
-
-### 多实例与子线程（@Concurrent）
-
-`efRcpClientApi` 仍然是默认单例。需要多个 baseURL/配置，或者在子线程里请求时，新建实例：
-
-```ts
-const other = EfRcp.newInstance().setBaseURL('https://other.example.com').create();
-const otherApi = new EfRcpClientApi(other);
-await otherApi.get<boolean>({ url: '/ping' });
-```
-
-子线程的限制：`@Concurrent` 函数所在的文件**只能引入 `@yunkss/ef_rcp`**，不能引入 `@yunkss/eftool` 总包（会把 UI 模块带进子线程导致报错）。子线程里没有 UI，不会显示 Loading：
-
-```ts
-// RcpWorker.ets
-import { EfRcp, EfRcpClientApi } from '@yunkss/ef_rcp';
-
-@Concurrent
-export async function requestInWorker(baseURL: string): Promise<string> {
-  const inst = EfRcp.newInstance().setBaseURL(baseURL).create();
-  const api = new EfRcpClientApi(inst);
-  const res = await api.get<boolean>({ url: '/api/test/bool/true' });
-  return `data=${res.data} status=${res.statusCode}`;
-}
-
-// 页面里
-const result = await taskpool.execute(requestInWorker, 'https://example.com') as string;
-```
-
-完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 📦安装
 
@@ -145,6 +40,7 @@ ohpm install @yunkss/ef_rcp
 
 > ef_rcp依赖于ef_json,故将依赖引入为dependencies方式,即开发者在使用ef_rcp时无需自行引入ef_json,ef_rcp会自动下载对应依赖版本
 > 但如果开发者自身业务需要使用JSON相关内容，则仍需要自行引入ef_json
+> 2.0.0起最低兼容API18,API12~17请继续使用1.x版本;使用前需在UIAbility中初始化EfContext(见ef_core)
 
 ## 📦使用
 
@@ -166,7 +62,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 > 后端Demo示例地址[点此访问](https://gitee.com/yunkss/ef-axios-java)
 
-##### 1.efRcpConfig配置类参数详解(1.0.8有改动)
+##### 1.efRcpConfig配置类参数详解(2.0.0有改动)
 
 * timeout 超时对象
 
@@ -259,6 +155,8 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     onUploadProgress: (progress: number) => void = (progress: number) => {};
 ```
 
+> 2.0.0起单个请求可通过uploadParams.onProgress单独设置进度回调,优先于全局
+
 * downloadEvent 下载相关事件
 
 ```
@@ -267,6 +165,8 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
      */
     onDownloadProgress: (progress: number) => void = (progress: number) => {};
 ```
+
+> 2.0.0起单个请求可通过downloadParams.onProgress单独设置进度回调,优先于全局
 
 * securityCfg 证书相关配置
 
@@ -296,7 +196,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     static readClientCerts(certPath: string): string;
 ```
 
-* loading 全局加载对象设置
+* loading 全局加载对象设置(2.0.0有改动)
 
 ```
     /**
@@ -304,9 +204,9 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
      */
     static enable: boolean = true;
     /**
-     * loading提示内容 - 默认为【努力获取数据中,请稍后...】
+     * loading提示内容 - 默认为【努力获取数据中,请稍后...】 2.0.0起支持ResourceStr
      */
-    static content: string = '努力获取数据中,请稍后...';
+    static content: ResourceStr = '努力获取数据中,请稍后...';
     /**
      * 动画builder属性-图片类-只支持gif动图 暂不支持在内部使用状态变量
      */
@@ -316,9 +216,9 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
      */
     static enableLottie: boolean = false
     /**
-     * lottie动画所需画板 - enableLottie 为true时生效
+     * lottie动画所需画板 - enableLottie 为true时生效 2.0.0起改为用到时才创建
      */
-    static lottieRenderingCtx: CanvasRenderingContext2D =  new CanvasRenderingContext2D(new RenderingContextSettings(true));
+    static get lottieRenderingCtx(): CanvasRenderingContext2D;
     /**
      * 自定义Loading弹框 1.0.8+
      */
@@ -338,7 +238,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     static tokenValue: string = '';
 ```
 
-* commonParams 请求公共传参(1.0.6有改动)
+* commonParams 请求公共传参(2.0.0有改动)
 
 ```
     /**
@@ -358,9 +258,9 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
      */
     cookies?: Record<string, string>;
     /**
-     * 当次请求需要设置的loading文本
+     * 当次请求需要设置的loading文本 2.0.0起支持ResourceStr
      */
-    loadingTxt?: string;
+    loadingTxt?: ResourceStr;
     /**
      * 当次请求的临时开启或关闭Loading控制(1.0.6+)
      */
@@ -369,21 +269,38 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
      * Loading窗口的背景颜色(1.0.7+)
      */
     loadingColor?: string;
+    /**
+     * 本次请求的自定义参数(2.0.0+),在拦截器中通过 efRcpConfig.getExtra(context.request) 获取
+     */
+    extra?: Record<string, Object>;
+    /**
+     * 本次请求的超时设置(2.0.0+),不传使用全局设置
+     */
+    timeout?: efRcpConfig.timeout;
+    /**
+     * 本次请求的代理设置(2.0.0+): 'system' | 'no-proxy' | rcp.WebProxy
+     */
+    proxy?: rcp.ProxyConfiguration;
 ```
 
-* requestBaseParams post/put请求所需参数对象 - 继承所有commonParams参数(1.0.2有改动)
+* requestBaseParams post/put/get请求所需参数对象 - 继承所有commonParams参数(2.0.0有改动)
 
 ```
     /**
      * 请求参数 post/put
      */
-     query: Record<string, Object> | rcp.FormFields | rcp.MultipartFormFields | ESObject = {};
+    query?: Record<string, Object> | rcp.FormFields | rcp.MultipartFormFields | ESObject;
     /**
      * 解决post传参但是需要将参数拼接URL情况
      */
     isParams?: boolean;
-    
+    /**
+     * 需要拼接到URL上的参数(2.0.0+),与 query 互不影响,可同时传URL参数和请求体
+     */
+    params?: Record<string, Object>;
 ```
+
+> 2.0.0起params以及isParams拼接到URL上的参数会自动做encodeURIComponent编码,值为null/undefined的参数不拼接,1.x为原样拼接,如之前自行编码过请去掉,避免重复编码
 
 * deleteParams delete请求所需参数对象 - 继承所有commonParams参数(1.0.3+)
 
@@ -395,7 +312,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 ```
 
-* uploadParams 上传入参对象 - 继承所有commonParams参数(1.0.6有改动)
+* uploadParams 上传入参对象 - 继承所有commonParams参数(2.0.0有改动)
 
 ```
     /**
@@ -405,27 +322,62 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     /**
      * 断点续传参数(1.0.6+)
      */
-    transferRange: rcp.TransferRange = {};
+    transferRange?: rcp.TransferRange = {};
+    /**
+     * 本次上传的进度回调(2.0.0+),优先于全局 setUploadEvent
+     * progress 进度百分比 0-100,totalSize 总字节数,transferredSize 已传输字节数
+     */
+    onProgress?: (progress: number, totalSize: number, transferredSize: number) => void;
 ```
 
-* downloadParams 下载入参对象 - 继承所有commonParams参数
+* downloadParams 下载入参对象 - 继承所有commonParams参数(2.0.0有改动)
 
 ```
     /**
-     * 下载文件名
+     * 下载文件名 - 保存到 filesDir/fileName
      */
     fileName: string = '';
+    /**
+     * 自定义保存的完整路径(2.0.0+),传入后忽略 fileName,目录不存在会自动创建
+     */
+    filePath?: string;
+    /**
+     * 本次下载的进度回调(2.0.0+),优先于全局 setDownLoadEvent
+     * progress 进度百分比 0-100,totalSize 文件总字节数(服务端未返回 content-length 时为 0),transferredSize 已下载字节数
+     */
+    onProgress?: (progress: number, totalSize: number, transferredSize: number) => void;
+    /**
+     * 收到响应头时回调(2.0.0+),开始下载时就能拿到文件大小
+     * totalSize 文件大小(content-length),服务端未返回时为 -1;headers 响应头
+     */
+    onStart?: (totalSize: number, headers: rcp.ResponseHeaders) => void;
 ```
 
-* isConvertError 请求转换JSON失败时是否返回结果字符串
+* isConvertError 请求失败时error.message是否返回响应原文(2.0.0有改动)
 
 ```
   export let isConvertError: boolean = false;
 ```
 
-##### 2.efRcp工具类(1.0.8有改动)
+> 1.x为响应转换JSON失败时是否返回结果字符串;2.0.0起非JSON的文本响应会直接以字符串返回到data,该开关只控制非2xx时error.message是否为响应原文
+
+* ignoreNull 是否忽略请求参数中值为 null/undefined 的字段(2.0.0+),通过 efRcp.ignoreNullParams() 开启
+
+```
+  export let ignoreNull: boolean = false;
+```
+
+* getExtra 获取单个请求的自定义参数extra(2.0.0+),在自定义拦截器中使用,请求结束后自动清理
+
+```
+  export function getExtra(request: rcp.Request): Record<string, Object> | undefined;
+```
+
+##### 2.efRcp工具类(2.0.0有改动)
 
 * getInstance 懒汉模式获取EfRcp类单例
+
+* newInstance 创建一个新的独立实例(2.0.0+) - 适用于连接多个服务、不同配置以及在@Concurrent子线程中请求,配合new EfRcpClientApi(实例)使用,详见下方多实例示例
 
 * create 创建session对象 如业务某些地方需要根据参数重新创建session则可多次调用,默认只需要调用一次
 
@@ -435,7 +387,11 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 * enableLogInterceptor 是否启用日志拦截器 - 设置后需要调用create重新创建,可批量链式调用后最后再去create
 
+> 2.0.0起日志带[请求ID]前缀和耗时,Form/Multipart/对象入参可正常打印
+
 * addCustomInterceptors 添加用户自定义拦截器 - 可添加多个 - 设置后需要调用create重新创建,可批量链式调用后最后再去create
+
+> 2.0.0起同一个拦截器实例只添加一次,内置拦截器重复设置只保留最后一次,不会重复执行
 
 * addCommonHeaders 添加公共的header - 设置后需要调用create重新创建,可批量链式调用后最后再去create
 
@@ -448,6 +404,8 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 * addSysCodeEvent 添加统一的系统框架级别编码拦截操作(1.0.1有改动) - 设置后需要调用create重新创建,可批量链式调用后最后再去create
 
 * addBusinessCodeEvent 添加统一的业务级别编码拦截操作(1.0.1+) - 设置后需要调用create重新创建,可批量链式调用后最后再去create
+
+> 2.0.0起businessCodeName支持字符串/数字/布尔类型的code,以及a.b形式的路径
 
 * addCryptoEvent 添加自定义加解密拦截 - 设置后需要调用create重新创建,可批量链式调用后最后再去create
 
@@ -465,7 +423,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 > 1.0.6+支持传入变量来控制是否启用，且无需再次create
 
-* setLoadingContent 更改全局默认loading的提示内容 - 设置后无需重新创建
+* setLoadingContent 更改全局默认loading的提示内容 - 设置后无需重新创建(2.0.0有改动) - 支持ResourceStr,如$r('app.string.loading')
 
 * setLoadingImg 更改全局默认loading的图片- 全局builder,内容业务自行传入,只支持gif动图,不支持内部使用状态变量
 
@@ -477,15 +435,32 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 * efRcp 抛出的全局efRcp对象,可链式调用
 
-* convertError 将异常结果转换
+* convertError 将异常结果转换(2.0.0有改动) - 2.0.0起为true时非2xx的error.message为响应原文,详见efRcpConfig.isConvertError
 
 * setLoadingBuilder 设置自定义Loading弹框内容样式(1.0.8+)
 
 * addCodeEvent 添加系统以及业务编码同时监听(1.0.8+)
 
-##### 3.efRcpClientApi工具类(1.0.3有改动)
+* setProxy 设置全局代理(2.0.0+) - 'system' 跟随系统 | 'no-proxy' 不使用代理 | rcp.WebProxy 自定义代理 - 设置后需要调用create重新创建,可批量链式调用后最后再去create
+
+* ignoreNullParams 去除JSON请求体和普通表单中值为null/undefined的字段(2.0.0+) - 只处理第一层,默认传true,设置后无需重新创建
+
+##### 3.efRcpClientApi工具类(2.0.0有改动)
 
 > 该工具类提供统一简化各种请求方式
+
+> 2.0.0起响应处理重写(不兼容1.x):非2xx统一返回error且error.code为HTTP状态码;网络异常/超时/取消也放在error中,不再抛异常;
+> 成功时按原样返回data,false/0/null/数组均为正常结果,204或空响应体data为undefined,text类型返回字符串,图片/文件流等返回ArrayBuffer;
+> 1.x中错误页面可能被当作data返回,升级后请以error判断请求是否失败
+
+* constructor 构造函数(2.0.0+)
+
+```
+    //参数说明
+    constructor(instance?: EfRcp)
+    //instance efRcp实例,不传使用全局单例efRcp;多实例/子线程场景传入EfRcp.newInstance()创建的实例
+    //efRcpClientApi 即为 new EfRcpClientApi() 绑定全局单例的对象
+```
 
 * post请求 json格式 async/await 方式
 
@@ -522,12 +497,12 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     //EfRcpResponse<E> 为响应结果对象,请求成功数据存入data字段，请求失败存入error字段，如有场景需要判断系统框架级别error则获取使用
 ```
 
-* get请求 async/await 方式
+* get请求 async/await 方式(2.0.0有改动)
 
 ```
-    //参数说明 格式为  getXXXX/id/name/xxxx
-    async get<E>(getParam: efRcpConfig.commonParams, cls?: ClassConstructor<E>,securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>>
-    //getParam get请求所需参数,详见efRcpConfig.commonParams
+    //参数说明 格式为  getXXXX/id/name/xxxx 或通过params传参
+    async get<E>(getParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>>
+    //getParam get请求所需参数,详见efRcpConfig.requestBaseParams,2.0.0起由commonParams改为requestBaseParams,可通过params拼接URL参数
     //cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错,嵌套对象时只有第一层生效
     //securityCfg 本次请求是否需要更换证书 - 证书对象,详见efRcpConfig.securityCfg
     //EfRcpResponse<E> 为响应结果对象,请求成功数据存入data字段，请求失败存入error字段，如有场景需要判断系统框架级别error则获取使用
@@ -545,6 +520,17 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 ```
 
+* putForm请求 async/await 方式(1.0.9+)
+
+```
+    //参数说明   参数为form格式
+    async putForm<E>(putParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>>
+    //putParam put请求所需参数,详见efRcpConfig.requestBaseParams
+    //cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错,嵌套对象时只有第一层生效
+    //securityCfg 本次请求是否需要更换证书 - 证书对象,详见efRcpConfig.securityCfg
+    //EfRcpResponse<E> 为响应结果对象,请求成功数据存入data字段，请求失败存入error字段，如有场景需要判断系统框架级别error则获取使用
+```
+
 * delete请求 async/await 方式(1.0.3有改动)
 
 ```
@@ -555,6 +541,17 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     //securityCfg 本次请求是否需要更换证书 - 证书对象,详见efRcpConfig.securityCfg
     //EfRcpResponse<E> 为响应结果对象,请求成功数据存入data字段，请求失败存入error字段，如有场景需要判断系统框架级别error则获取使用
 
+```
+
+* deleteForm请求 async/await 方式(2.0.0+)
+
+```
+    //参数说明   参数为form格式
+    async deleteForm<E>(deleteParam: efRcpConfig.requestBaseParams, cls?: ClassConstructor<E>,securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<E>>
+    //deleteParam delete请求所需参数,详见efRcpConfig.requestBaseParams,isParams为true时参数拼接到URL
+    //cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错,嵌套对象时只有第一层生效
+    //securityCfg 本次请求是否需要更换证书 - 证书对象,详见efRcpConfig.securityCfg
+    //EfRcpResponse<E> 为响应结果对象,请求成功数据存入data字段，请求失败存入error字段，如有场景需要判断系统框架级别error则获取使用
 ```
 
 * patch请求 async/await 方式
@@ -569,12 +566,12 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 ```
 
-* cancel请求 async/await 方式
+* cancel请求 async/await 方式(2.0.0有改动)
 
 ```
     //参数说明
     async cancel(url: string)
-    //url 为取消请求方法的url 全路径应该为 efRcpParams.baseURL+url 组合而成
+    //url 为待取消请求的url,可传完整地址(含单个请求的baseURL和URL参数),也可传不带baseURL的地址
 ```
 
 * uploadFile 统一的上传请求MultipartFormFields形式 async/await 方式
@@ -589,29 +586,30 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 ```
 
-* downloadFile 统一的下载请求 async/await 方式
+* downloadFile 统一的下载请求 async/await 方式(2.0.0有改动)
 
 ```
     //参数说明
-    async downloadFile<E>(downloadParam: efRcpConfig.downloadParams, cls?: ClassConstructor<E>): Promise<EfRcpResponse<E>>
+    async downloadFile(downloadParam: efRcpConfig.downloadParams, securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<string>>
     //downloadParam 下载文件所需参数,详见efRcpConfig.downloadParams
-    //cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错,嵌套对象时只有第一层生效
     //securityCfg 本次请求是否需要更换证书 - 证书对象,详见efRcpConfig.securityCfg
-    //EfRcpResponse<E> 为响应结果对象,请求成功数据存入data字段，请求失败存入error字段，如有场景需要判断系统框架级别error则获取使用
+    //EfRcpResponse<string> 为响应结果对象,下载成功data为文件保存的完整路径，失败存入error字段并删除残留文件
 
 ```
 
-* downloadStream 统一的下载请求 async/await 方式
+* downloadStream 统一的下载请求 async/await 方式(2.0.0有改动)
 
 ```
-    //参数说明
-    async downloadStream<E>(downloadParam: efRcpConfig.downloadParams, cls?: ClassConstructor<E>): Promise<EfRcpResponse<E>>
+    //参数说明 - 保存流形式,调用方式与downloadFile一致
+    async downloadStream(downloadParam: efRcpConfig.downloadParams, securityCfg?: efRcpConfig.securityCfg): Promise<EfRcpResponse<string>>
     //downloadParam 下载文件所需参数,详见efRcpConfig.downloadParams
-    //cls 需要返回的泛型对象,内部会做类型转换，转换后泛型的方法调用不会报错,嵌套对象时只有第一层生效
     //securityCfg 本次请求是否需要更换证书 - 证书对象,详见efRcpConfig.securityCfg
-    //EfRcpResponse<E> 为响应结果对象,请求成功数据存入data字段，请求失败存入error字段，如有场景需要判断系统框架级别error则获取使用
+    //EfRcpResponse<string> 为响应结果对象,下载成功data为文件保存的完整路径，失败存入error字段并删除残留文件
 
 ```
+
+> 2.0.0起downloadFile/downloadStream去除泛型和cls参数,data为文件保存路径(不兼容1.x);
+> 下载会携带token、公共header、证书配置和Loading,保存的文件已存在时会先删除再下载;未传filePath时保存到EfContext的filesDir下
 
 * 初始化参数配置示例
 
@@ -631,7 +629,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
       .enableLogInterceptor()
       //更改loading文本
       .setLoadingContent('充值有大礼包...')
-      //表示如果response.toJSON()异常时将响应字符串返回,false则表示值返回异常提醒而不返回结果
+      //2.0.0起表示非2xx时error.message为响应原文,false则error.message为默认异常提醒
       .convertError(true)
       //设置一部分不需要从接口获取的常量公共头
       .addCommonHeaders({
@@ -653,6 +651,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
             ToastUtil.showToast(sysCode + '+++++++' + busCode);
           });
         }
+      })
       //创建session对象,需要再设置为一系列操作后再调用，否则设置不生效,可在特殊情况处设置其他操作后重新创建session
       .create();
   }
@@ -668,7 +667,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
         "platform": "HarmonyOS",
         "version": "V1.0.1"
       })
-      .enableLogInterceptor(false)  设置为false即可关闭
+      .enableLogInterceptor(false)  //设置为false即可关闭
       //设置loading为gif图片
       .setLoadingImg(wrapBuilder(loadingImg))
       //设置自定义loading样式和内容
@@ -682,6 +681,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
             ToastUtil.showToast(sysCode + '+++++++' + busCode);
           });
         }
+      })
       //创建session对象,需要再设置为一系列操作后再调用，否则设置不生效,可在特殊情况处设置其他操作后重新创建session
       .create();
   }
@@ -841,6 +841,20 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
   }
 ```
 
+* get示例 URL参数(2.0.0+)
+
+```
+  async testGetParams() {
+    let param = new efRcpConfig.requestBaseParams();
+    param.url = '/api/eftool/get';
+    //自动编码后拼接为 /api/eftool/get?name=%E5%B4%94&age=12
+    let urlParams: Record<string, Object> = { 'name': '崔', 'age': 12 };
+    param.params = urlParams;
+    let dto = await efRcpClientApi.get<OutDTO<string>>(param);
+    this.message = JSON.stringify(dto);
+  }
+```
+
 * put示例
 
 ```
@@ -878,6 +892,19 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
         "id": "1111111"
       }
     });
+    this.message = JSON.stringify(dto);
+  }
+```
+
+* deleteForm示例(2.0.0+)
+
+```
+  async testDeleteForm() {
+    let param = new efRcpConfig.requestBaseParams();
+    param.url = '/api/eftool/deleteForm';
+    let query: Record<string, Object> = { 'id': '1111111' };
+    param.query = query;
+    let dto = await efRcpClientApi.deleteForm<OutDTO<string>>(param);
     this.message = JSON.stringify(dto);
   }
 ```
@@ -939,7 +966,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
    })
    //切记需要调用create重新创建session否则设置不生效
    .create();
-   let arr = getContext().resourceManager.getMediaContentSync($r("app.media.abc").id);
+   let arr = EfContext.getContext().resourceManager.getMediaContentSync($r("app.media.abc").id);
     //上传
     let dto =
       await efRcpClientApi.uploadFile<OutDTO<string>>({
@@ -957,7 +984,26 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     this.message = JSON.stringify(dto);
 ```
 
-* 下载示例
+```
+  //2.0.0+ 单个请求设置上传进度,优先于全局setUploadEvent
+  let param = new efRcpConfig.uploadParams();
+  param.url = '/api/eftool/upload';
+  param.fileInfo = {
+    "file": {
+      contentType: 'multipart/form-data',
+      remoteFileName: 'newRcp.png',
+      contentOrPath: {
+        content: buffer.from(arr).buffer
+      }
+    }
+  };
+  param.onProgress = (progress: number, totalSize: number, transferredSize: number) => {
+    Logger.debug("---------测试上传进度----------", progress + "%")
+  };
+  let dto = await efRcpClientApi.uploadFile<OutDTO<string>>(param);
+```
+
+* 下载示例(2.0.0有改动)
 
 ```
     下载进度在如下处
@@ -979,8 +1025,9 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
   //切记需要调用create重新创建session否则设置不生效
   .create();
   async testDownloadStream() {
+    //2.0.0起去除泛型,dto.data为文件保存路径
     let dto =
-      await efRcpClientApi.downloadStream<OutDTO<string>>({
+      await efRcpClientApi.downloadStream({
         url: '/api/eftool/download/13c79c32-c291-429b-a1a9-e6ae2cb0b635-IMG_010.png',
         fileName: 'abc.jpg'
       });
@@ -990,8 +1037,9 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 ```
   async testDownloadFile() {
+    //2.0.0起去除泛型,dto.data为文件保存路径
     let dto =
-      await efRcpClientApi.downloadFile<OutDTO<string>>({
+      await efRcpClientApi.downloadFile({
         url: '/api/eftool/download/ddbab76c-6d73-4ba8-8efc-9e5264ade01a-newRcp.png',
         fileName: 'csx1.png'
       })
@@ -999,7 +1047,96 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
   }
 ```
 
-##### 4.EfRcpError工具类
+```
+  //2.0.0+ 自定义保存路径、开始下载时获取文件大小、单个请求设置下载进度
+  async testDownloadPath() {
+    let param = new efRcpConfig.downloadParams();
+    param.url = '/files/big.zip';
+    //可选,完整保存路径(含文件名),目录不存在会自动创建;不传则保存到 filesDir/fileName
+    param.filePath = EfContext.getContext().filesDir + '/download/big.zip';
+    param.onStart = (totalSize: number) => {
+      Logger.debug("---------文件大小----------", totalSize + "")
+    };
+    param.onProgress = (progress: number, totalSize: number, transferredSize: number) => {
+      Logger.debug("---------测试下载进度----------", progress + "%")
+    };
+    let dto = await efRcpClientApi.downloadFile(param);
+    if (dto.data) {
+      //dto.data 为文件保存路径
+    }
+  }
+```
+
+* 单个请求的超时、代理、Loading示例(2.0.0+)
+
+```
+  async testSlow() {
+    let param = new efRcpConfig.requestBaseParams();
+    param.url = '/api/slow';
+    let t = new efRcpConfig.timeout();
+    t.transferMs = 60000;
+    //大文件上传等场景单独加长超时,不传使用全局设置
+    param.timeout = t;
+    //也可以传 'system' 或 rcp.WebProxy
+    param.proxy = 'no-proxy';
+    //单个请求关闭Loading
+    param.loading = false;
+    let dto = await efRcpClientApi.get<OutDTO<string>>(param);
+  }
+
+  //全局设置
+  efRcp.setProxy('system').ignoreNullParams().setLoadingContent($r('app.string.loading')).create();
+```
+
+* 拦截器读取单个请求自定义参数示例(2.0.0+)
+
+```
+  class TagInterceptor implements rcp.Interceptor {
+    async intercept(context: rcp.RequestContext, next: rcp.RequestHandler): Promise<rcp.Response> {
+      //请求结束后自动清理
+      const extra = efRcpConfig.getExtra(context.request);
+      return next.handle(context);
+    }
+  }
+
+  efRcp.addCustomInterceptors([new TagInterceptor()]).create();
+
+  let param = new efRcpConfig.requestBaseParams();
+  param.url = '/api/order';
+  let extra: Record<string, Object> = { 'tag': 'order' };
+  param.extra = extra;
+  await efRcpClientApi.get<Order>(param);
+```
+
+* 多实例与子线程示例(2.0.0+)
+
+> efRcpClientApi仍是默认单例,需要多个baseURL/配置,或者在子线程里请求时,新建实例
+
+```
+  const other = EfRcp.newInstance().setBaseURL('https://other.example.com').create();
+  const otherApi = new EfRcpClientApi(other);
+  await otherApi.get<boolean>({ url: '/ping' });
+```
+
+> 子线程中拿不到主线程的单例,需自行创建实例;@Concurrent函数所在文件**只能引入@yunkss/ef_rcp**,不能引入@yunkss/eftool总包(会把UI模块带进子线程导致报错);子线程中没有UI,不会显示Loading
+
+```
+  // RcpWorker.ets
+  import { EfRcp, EfRcpClientApi } from '@yunkss/ef_rcp';
+
+  @Concurrent
+  export async function requestInWorker(baseURL: string): Promise<string> {
+    const inst = EfRcp.newInstance().setBaseURL(baseURL).create();
+    const api = new EfRcpClientApi(inst);
+    const res = await api.get<boolean>({ url: '/api/test/bool/true' });
+    return `data=${res.data} status=${res.statusCode}`;
+  }
+
+  // 页面中
+  const result = await taskpool.execute(requestInWorker, 'https://example.com') as string;
+```
+
+##### 4.EfRcpError工具类(2.0.0有改动)
 
 * 字段
 
@@ -1022,6 +1159,8 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
   stack?: string | undefined;
 ```
 
+> 2.0.0起非2xx时code为HTTP状态码;网络异常、超时、取消时code为系统错误码(无则为-1)
+
 * toString 转换成json字符串
 
 * getCode 获取错误码
@@ -1030,7 +1169,7 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 * getMessage 获取错误提示
 
-##### 5.EfRcpResponse工具类
+##### 5.EfRcpResponse工具类(2.0.0有改动)
 
 ```
   /**
@@ -1042,8 +1181,27 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
    * 请求失败返回的系统框架级错误信息 - 如连接超时,400，401，403，500等
    */
   error?: EfRcpError;
-  
-  //如果系统不关注系统级别的异常,则调用接口只需要判断data不为空则请求成功即可
+
+  /**
+   * HTTP状态码(2.0.0+),请求未到达服务端(如超时、断网)时为空
+   */
+  statusCode?: number;
+
+  /**
+   * 响应头(2.0.0+)
+   */
+  headers?: rcp.ResponseHeaders;
+```
+
+> 2.0.0起data可能为false/0/null,204或空响应体时为undefined,判断请求是否成功请使用error而不是data
+
+```
+  const res = await efRcpClientApi.get<User>({ url: '/user/1' });
+  if (res.error) {
+    console.error(`${res.error.code} ${res.error.message}`);
+  } else {
+    console.info(`${res.statusCode} ${JSON.stringify(res.headers)} ${res.data?.name}`);
+  }
 ```
 
 ## [eftool](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Feftool)工具类ohpm地址

@@ -1,6 +1,6 @@
 # <center>ef_axios</center>
 
-# <center>V2.0.0(API18+)</center>
+# <center>V2.0.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -26,87 +26,6 @@
 | EfAxiosError  | 提供针对于统一异常的封装                    |
 | EfAxiosConst  | 提供针对于统一loading的文本内容常量封装         |
 
-## 🚀2.0.0 新增与变更
-
-> 最低兼容 API 18，使用 API 26 编译和真机验证。
-
-### ⚠️错误码（破坏性改动）
-
-请求失败时返回 `EfAxiosError`：
-
-- 有响应时 `code` 为 HTTP 状态码，`data` 为服务端返回的响应体
-- 没有响应时 `code` 为系统网络错误码，例如 `2300007`（无法连接服务器）、`2300028`（超时）
-- `axiosCode` 为 axios 原始的字符串错误码（如 `ERR_BAD_RESPONSE`）
-
-```ts
-const res = await efClientApi.get<User>({ url: '/user/1' });
-if (res instanceof EfAxiosError) {
-  console.error(`${res.code} ${res.message} ${JSON.stringify(res.data)}`);
-} else {
-  console.info(res.name);
-}
-```
-
-### 动态公共请求头
-
-```ts
-// 每次请求时调用,适合 token 会刷新的场景
-efAxiosParams.headersProvider = () => {
-  let headers: Record<string, Object> = { 'Authorization': `Bearer ${TokenStore.get()}` };
-  return headers;
-};
-
-// 单个接口关闭公共头(比如登录接口)
-await efClientApi.post<LoginDTO, LoginResult>({ url: '/login', query: dto, ignoreCommonHeaders: true });
-```
-
-公共头和请求头同名时以**请求头**为准（1.x 是公共头覆盖请求头）。
-
-### 业务 code 统一预处理
-
-`responseHandler` 在响应解密之后执行，返回值会替换 `data`，返回 `undefined` 则保持原样：
-
-```ts
-efAxiosParams.responseHandler = (data: Object) => {
-  const body = data as Record<string, Object>;
-  if (body['code'] === 401) {
-    ToastUtil.showToast('登录已过期');
-  }
-  return body['data']; // 直接把 data 字段交给调用方
-};
-```
-
-### 自定义响应拦截器
-
-`efAxios` 就是 axios 实例，可以直接追加自己的拦截器。自己加的拦截器在内置拦截器（解密、Loading、日志）**之后**执行：
-
-```ts
-import { efAxios } from '@yunkss/ef_axios';
-import { AxiosError, AxiosResponse } from '@ohos/axios';
-
-efAxios.interceptors.response.use((response: AxiosResponse) => {
-  const body = response.data as Record<string, Object>;
-  if (body && body['code'] !== undefined && body['code'] !== 200) {
-    // 业务失败,按错误处理,调用方会拿到 EfAxiosError
-    return Promise.reject(new Error(String(body['msg'] ?? '业务处理失败')));
-  }
-  return response;
-}, (error: AxiosError) => {
-  if (error.response?.status === 401) {
-    // 统一跳转登录页等
-  }
-  return Promise.reject(error);
-});
-```
-
-### 其他
-
-- 并发请求时 Loading 计数不会再变成负数，每个请求只关闭自己打开的 Loading
-- Loading 文案 `efAxiosParams.loadingTxt` / 单个请求的 `loadingTxt` 支持 `$r()` 多语言
-- 下载时目录已存在不再报错；平板上 Loading 限宽居中
-
-完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
-
 ## 📦安装
 
 ### 🍊ohpm
@@ -121,6 +40,7 @@ ohpm install @yunkss/ef_axios
 
 > ef_axios依赖于ef_json/ef_crypto,故将依赖引入为dependencies方式,即开发者在使用ef_axios时无需自行引入ef_json/ef_crypto,ef_axios会自动下载对应依赖版本
 > 但如果开发者自身业务需要使用JSON相关内容或者是加解密组件，则仍需要自行引入ef_json/ef_crypto
+> 2.0.0起最低兼容API18,API12~17请继续使用1.x版本;使用前需在UIAbility中初始化EfContext(见ef_core)
 
 ## 📦使用
 
@@ -145,7 +65,7 @@ import { efAxiosParams, efClientApi,xxxx} from '@yunkss/ef_axios'
 
 > 后端Demo示例地址[点此访问](https://gitee.com/yunkss/ef-axios-java)
 
-#### 使用经验(1.0.3有改动)
+#### 使用经验(2.0.0有改动)
 
 > 针对于efAxios的统一设置，如全局请求loading文本,是否加解密，是否显示日志，请求前缀等，建议在Ability中初始化,如下
 
@@ -166,6 +86,19 @@ import { efAxiosParams, efClientApi,xxxx} from '@yunkss/ef_axios'
           "appVersion": 'HarmonyOS',
           "timestamp": new Date().getTime()
         }
+        //设置动态公共请求头,每次请求时调用,适合token会刷新的场景(2.0.0+)
+        efAxiosParams.headersProvider = () => {
+          let headers: Record<string, Object> = { 'Authorization': `Bearer ${TokenStore.get()}` };
+          return headers;
+        }
+        //响应解密后统一预处理业务code,返回值会替换data,返回undefined则保持原样(2.0.0+)
+        efAxiosParams.responseHandler = (data: Object) => {
+          const body = data as Record<string, Object>;
+          if (body['code'] === 401) {
+            ToastUtil.showToast('登录已过期');
+          }
+          return body['data']; //直接把data字段交给调用方
+        }
       }
       if(运行环境===product){
         //关于efAxios的配置
@@ -178,7 +111,30 @@ import { efAxiosParams, efClientApi,xxxx} from '@yunkss/ef_axios'
     }
 ```
 
-#### 1.efAxiosParams类参数详解(1.0.3有改动)
+* 自定义响应拦截器(2.0.0+)[issuesIJNBPX](https://gitee.com/yunkss/ef-tool/issues/IJNBPX)
+
+> efAxios就是axios实例,可直接追加自己的拦截器,自己加的拦截器在内置拦截器(解密、Loading、日志)**之后**执行
+
+```
+import { efAxios } from '@yunkss/ef_axios';
+import { AxiosError, AxiosResponse } from '@ohos/axios';
+
+efAxios.interceptors.response.use((response: AxiosResponse) => {
+  const body = response.data as Record<string, Object>;
+  if (body && typeof body === 'object' && body['code'] !== undefined && body['code'] !== 200) {
+    //业务失败,按错误处理,调用方会拿到EfAxiosError
+    return Promise.reject(new Error(String(body['msg'] ?? '业务处理失败')));
+  }
+  return response;
+}, (error: AxiosError) => {
+  if (error.response?.status === 401) {
+    //统一跳转登录页等
+  }
+  return Promise.reject(error);
+});
+```
+
+#### 1.efAxiosParams类参数详解(2.0.0有改动)
 
 ```
   /**
@@ -218,9 +174,9 @@ import { efAxiosParams, efClientApi,xxxx} from '@yunkss/ef_axios'
    */
   static isLoading: boolean = true;
   /**
-   * 全局loading的加载内容,默认值为[努力获取数据中,请稍后...]
+   * 全局loading的加载内容,不设置时使用EfAxiosConst.loadingTxt(默认值为[努力获取数据中,请稍后...]),支持$r()多语言(2.0.0有改动)
    */
-  static loadingTxt: string = '努力获取数据中,请稍后...';
+  static loadingTxt?: ResourceStr;
   /**
    * 是否开启日志
    */
@@ -229,9 +185,22 @@ import { efAxiosParams, efClientApi,xxxx} from '@yunkss/ef_axios'
    *  公共请求头
    */
   static headers?: Record<string, Object>;
+  /**
+   * 动态公共请求头,每次请求时调用,适合token等会变化的值(2.0.0+)
+   */
+  static headersProvider?: () => Record<string, Object>;
+  /**
+   * 业务数据统一预处理,在响应解密之后、返回给调用方之前执行(2.0.0+)
+   * 返回值会替换response.data;返回undefined则保持原数据;上传下载请求不执行
+   */
+  static responseHandler?: (data: Object, response: AxiosResponse) => Object | undefined;
 ```
 
-#### 2.efClientParams类参数详解(1.0.3有改动)
+> 2.0.0起公共请求头(headers/headersProvider)与单个请求的headers同名时以**请求头**为准,1.x为公共请求头覆盖请求头
+
+> 2.0.0起并发请求时每个请求只关闭自己打开的Loading,计数不会再变成负数;平板上Loading限宽居中
+
+#### 2.efClientParams类参数详解(2.0.0有改动)
 
 > 优化后所有的请求方法入参均为efClientParams,当不需要query时,入参T传入null即可
 
@@ -250,7 +219,7 @@ export class efClientParams<T> {
    */
   query?: T;
   /**
-   *  get入参
+   *  get入参/upload入参
    */
   params?: Record<string, Object>;
   /**
@@ -282,30 +251,47 @@ export class efClientParams<T> {
    */
   keyName?: string;
   /**
-   * 单个请求需要更改的loading提示
+   * 单个请求需要更改的loading提示,支持$r()多语言(2.0.0有改动)
    */
-  loadingTxt?: string;
+  loadingTxt?: ResourceStr;
+  /**
+   * 本次请求不携带公共请求头,包括efAxiosParams.headers和headersProvider(2.0.0+)
+   */
+  ignoreCommonHeaders?: boolean;
 }
 ```
 
-#### 3.EfAxiosError异常详解
+```
+  //单个接口关闭公共请求头(比如登录接口)(2.0.0+)
+  await efClientApi.post<LoginDTO, LoginResult>({ url: '/login', query: dto, ignoreCommonHeaders: true });
+```
+
+#### 3.EfAxiosError异常详解(2.0.0有改动)
 
 > 在efAxios的每个请求中默认返回的异常均为EfAxiosError,且返回数据如下
 
 ```
-  return new EfAxiosError(Number(e.code), e.name, e.message, e.stack);
+  return EfAxiosError.from(error);
 ```
+
+> 2.0.0起code有响应时为HTTP状态码(如404/500),data为服务端返回的响应体;无响应时为系统网络错误码(如2300007无法连接服务器、2300028超时),都取不到时为-1
+
+> 1.x为Number(e.code),而axios的code是ERR_BAD_RESPONSE这类字符串,结果总是NaN,原字符串错误码现放在axiosCode字段
 
 ```
   字段及注释
   /**
-   * 编码
+   * 错误码: 有响应时为HTTP状态码;无响应时为系统网络错误码,都取不到时为-1(2.0.0有改动)
    */
   code: number;
   /**
-   * 数据
+   * 服务端返回的响应体,无响应时为空(2.0.0有改动)
    */
-  data?: void | undefined;
+  data?: Object;
+  /**
+   * axios的错误码字符串,如ERR_BAD_RESPONSE、ECONNABORTED(2.0.0+)
+   */
+  axiosCode?: string;
   /**
    * 名称
    */
@@ -320,13 +306,22 @@ export class efClientParams<T> {
   stack?: string | undefined;
 ```
 
+```
+  const res = await efClientApi.get<User>({ url: '/user/1' });
+  if (res instanceof EfAxiosError) {
+    console.error(`${res.code} ${res.message} ${JSON.stringify(res.data)}`);
+  } else {
+    console.info(res.name);
+  }
+```
+
 #### 4.EfAxiosConst常量
 
 ```
   /**
    * 默认的loading文字
    */
-  static readonly loadingTxt: string = '努力获取数据中,请稍后...';
+  static loadingTxt: string = '努力获取数据中,请稍后...';
 ```
 
 #### 5.AxiosUtil工具类
@@ -348,11 +343,11 @@ export class efClientParams<T> {
    //6.添加统一的请求头签名sign字段
 ```
 
-#### 6.EfClientApi工具类(1.0.5有改动)
+#### 6.EfClientApi工具类(2.0.0有改动)
 
 > 该工具类提供统一简化各种请求方式,入参为json格式内部进行转换为所需对象
 
-* appendHeader 私有方法 构造请求头
+* appendHeader 私有方法 构造请求头,先放公共请求头再放本次请求头,同名时以本次请求头为准(2.0.0有改动)
 
 * post请求 json格式 async/await 方式
 
@@ -362,7 +357,8 @@ export class efClientParams<T> {
     //efClientParams为优化后的请求入参对象,具体参数详见上方2.efClientParams类参数详解
     //当前请求需要传入efClientParams.url 为请求方法的url 全路径应该为 efAxiosParams.baseURL+efClientParams.url 组合而成
     //efClientParams.query 为请求入参对象
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     //F  为请求入参对象,具体参照示例中的写法
     //E 为响应结果对象
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
@@ -379,7 +375,8 @@ export class efClientParams<T> {
     //efClientParams为优化后的请求入参对象,具体参数详见上方2.efClientParams类参数详解
     //当前请求需要传入efClientParams.url 为请求方法的url 全路径应该为 efAxiosParams.baseURL+efClientParams.url 组合而成
     //efClientParams.formData 业务传入的formData数据
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     //E 为响应结果对象
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
     //cls为当返回的泛型类有方法或者需要设置为状态变量是传入泛型具体的类型
@@ -395,7 +392,8 @@ export class efClientParams<T> {
     //当前请求需要传入efClientParams.url 为请求方法的url 全路径应该为 efAxiosParams.baseURL+efClientParams.url 组合而成
     //E 为响应结果对象
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     //注意返回结果如未报错则是E类型，否则为EfAxiosError
     //cls为当返回的泛型类有方法或者需要设置为状态变量是传入泛型具体的类型
     //注意demo中的get请求为rest方式,即入参无需?param1=value,而是 get方法/param1/param2 以此类推
@@ -410,7 +408,8 @@ export class efClientParams<T> {
     //当前请求需要传入efClientParams.url 为请求方法的url 全路径应该为 efAxiosParams.baseURL+efClientParams.url 组合而成
     //E 为响应结果对象
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     //efClientParams.params表示get请求的入参符合key:value格式
     //cls为当返回的泛型类有方法或者需要设置为状态变量是传入泛型具体的类型
     //注意返回结果如未报错则是E类型，否则为EfAxiosError
@@ -426,7 +425,8 @@ export class efClientParams<T> {
     //当前请求需要传入efClientParams.url 为请求方法的url 全路径应该为 efAxiosParams.baseURL+efClientParams.url 组合而成
     //E 为响应结果对象
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     //注意返回结果如未报错则是E类型，否则为EfAxiosError
     //注意demo中的delete请求为rest方式,即入参方式为 delete方法/param1/param2 以此类推
     //cls为当返回的泛型类有方法或者需要设置为状态变量是传入泛型具体的类型
@@ -440,7 +440,8 @@ export class efClientParams<T> {
     //efClientParams为优化后的请求入参对象,具体参数详见上方2.efClientParams类参数详解
     //当前请求需要传入efClientParams.url 为请求方法的url 全路径应该为 efAxiosParams.baseURL+efClientParams.url 组合而成
     //efClientParams.query 为请求入参对象
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     //E 为响应结果对象
     //F 为请求入参对象,具体参照示例中的写法
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
@@ -472,21 +473,23 @@ export class efClientParams<T> {
     //efClientParams.uri   isUri=true时传入  表示上传的文件为uri格式
     //efClientParams.keyName  上传时后端接收的key,默认为file
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     
     //progressCallBack 上传进度回调,具体参照示例中的写法
 ```
 
-* download 统一的下载请求 async/await 方式
+* download 统一的下载请求 async/await 方式(2.0.0有改动)
 
 ```
     //参数说明
     async download(efClientParams: efClientParams<null>, progressCallBack: (process: number) => void): Promise<Object>
     //efClientParams为优化后的请求入参对象,具体参数详见上方2.efClientParams类参数详解
     //当前请求需要传入efClientParams.url 为请求方法的url 全路径应该为 efAxiosParams.baseURL+efClientParams.url 组合而成
-    //efClientParams.filePath  下载文件名称 如下载png图片后希望名称为girl.png
+    //efClientParams.filePath  下载文件名称 如下载png图片后希望名称为girl.png,下载目录已存在时不再报错(2.0.0有改动)
     //efClientParams.headers  提供给如果当前请求需要额外设置headers请求头参数时使用,保持json格式
-    //efClientParams.baseURL 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.baseUrl 为单独接口需要更换基地址时设置(1.0.3+)
+    //efClientParams.ignoreCommonHeaders 为true时本次请求不携带公共请求头(2.0.0+)
     //progressCallBack 上传进度回调,具体参照示例中的写法
 ```
 
@@ -508,7 +511,7 @@ export class efClientParams<T> {
     })
     //此处如果异常报错则类型为EfAxiosError
     if (!(dto instanceof EfAxiosError) && dto) {
-      //请求成功后将token存储在efRcpParams.tokenValue
+      //请求成功后将token存储在efAxiosParams.tokenValue
       efAxiosParams.tokenValue = dto["dataRow"].token;
       efAxiosParams.tokenName = "Authorization";
     }
@@ -635,7 +638,8 @@ export class efClientParams<T> {
 
 ```
   async upload() {
-    let imgArr = getContext().resourceManager.getMediaContentSync($r("app.media.startIcon").id);
+    //API18起getContext()已废弃,改用ef_core的EfContext(2.0.0有改动)
+    let imgArr = EfContext.getContext().resourceManager.getMediaContentSync($r("app.media.startIcon").id);
     let buf = buffer.from(imgArr).buffer;
     let res = await efClientApi.upload({
       url: '/api/eftool/upload',

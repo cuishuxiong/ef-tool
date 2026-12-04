@@ -1,6 +1,6 @@
 # <center>ef_crypto</center>
 
-# <center>V2.0.0(API18+)</center>
+# <center>V2.0.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -51,41 +51,6 @@
 | SHA1       | 提供SHA1的散列哈希算法                            |
 | SM2Convert | 提供SM2ASN1与C1C3C2/C1C2C3转换类               |
 
-## 🚀2.0.0 新增与变更
-
-> 最低兼容 API 18，使用 API 26 编译和真机验证。本版本和 Java（BouncyCastle）做过互通测试：SM2（C1C3C2）、AES-CBC、AES-GCM、签名验签都能互相加解密/验签。
-
-### ⚠️破坏性改动
-
-- 所有 `verify` 返回 `boolean`：
-
-```ts
-const ok: boolean = await SM2.verify(signStr, data, pubKey);
-```
-
-- 签名修复：1.x 签名时数据被处理了两遍，Java 端验不过。**1.x 生成的旧签名在 2.0 上会验不过**，需要重新签名
-- AES-GCM 密文格式为 `IV(12字节) + 密文 + tag(16字节)`，与 Java `AES/GCM/NoPadding` 一致
-- SM2 `encode(..., isC1C3C2 = true)` 输出带 `04` 前缀，和 Java 一致
-
-### SM2 与 Java 互通
-
-```ts
-// 加密为 C1C3C2（Java 端 new SM2Engine(SM2Engine.Mode.C1C3C2) 可直接解）
-const cipher = await SM2.encode('hello', pubKey, true);
-// 解密 Java 传来的 C1C3C2 密文，带不带 04 前缀都可以
-const plain = await SM2.decode(cipher, priKey, true);
-
-// 格式互转（hex）
-const c1c3c2 = SM2Convert.derHex2C1C3C2Hex(derHex);
-const der = SM2Convert.c1c3c2Hex2DerHex(c1c3c2);
-```
-
-### AES-CBC 与 Java 一致
-
-key/IV 按长度自动识别编码：长度等于字节数按 utf8；长度是 2 倍且是 hex 按 hex；否则按 base64。例如 AES-256 + 16 位字符串 IV 和 Java 的 `AES/CBC/PKCS5Padding` 结果一致。3DES 的 IV 为 8 字节。
-
-完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
-
 ## 📦安装
 
 ### 🍊ohpm
@@ -99,6 +64,8 @@ ohpm install @yunkss/ef_crypto
 * 特殊说明
 
 > ef_crypto依赖于ef_core,故将依赖引入为dependencies方式,即开发者在使用ef_crypto时无需自行引入ef_core,ef_crypto会自动下载对应依赖版本
+>
+> 2.0.0起最低兼容API18(使用API26编译),API12~17请继续使用1.x版本
 
 ## 📦使用
 
@@ -186,32 +153,40 @@ import { SM2, SM2Sync, AES, AESSync,xxxx} from '@yunkss/ef_crypto'
     this.message = decode;
 ```
 
-* signPKCS1 1024位签名
+* signPKCS1 1024位签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
     let sign = await RSA.signPKCS1('这个是RSA的验签字符串~~', rsa.privateKey);
     this.message = sign;
 ```
 
-* sign2048PKCS1 2048位签名
+* sign2048PKCS1 2048位签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
     let sign = await RSA.sign2048PKCS1('这个是RSA的2048位验签字符串~~', rsa.privateKey);
     this.message = sign;
 ```
 
-* verifyPKCS1 1024位验签
+* verifyPKCS1 1024位验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
-    let verify = await RSA.verifyPKCS1(sign, '这个是RSA的验签字符串~~', rsa.publicKey);
-    this.message = verify;
+    let verify: boolean = await RSA.verifyPKCS1(sign, '这个是RSA的验签字符串~~', rsa.publicKey);
+    this.message = verify ? '验签成功' : '验签失败';
 ```
 
-* verify2048PKCS1 2048位验签
+* verify2048PKCS1 2048位验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
-    let verify = await RSA.verify2048PKCS1(sign, '这个是RSA的2048位验签字符串~~', rsa.publicKey);
-    this.message = verify;
+    let verify: boolean = await RSA.verify2048PKCS1(sign, '这个是RSA的2048位验签字符串~~', rsa.publicKey);
+    this.message = verify ? '验签成功' : '验签失败';
 ```
 
 * pemToStrKey 将pem文件中的数据转换成公钥字符串支持1024/2048字节
@@ -293,7 +268,9 @@ import { SM2, SM2Sync, AES, AESSync,xxxx} from '@yunkss/ef_crypto'
     let decode = await RSA.decode2048PKCS1(encode, priKey);
 ```
 
-##### 2.AES的方法
+##### 2.AES的方法(2.0.0有改动)
+
+> 2.0.0起key/IV按长度自动识别编码:长度等于所需字节数按utf8;长度为2倍且为hex按hex;否则按base64.如AES256密钥+16位字符串IV与Java的AES/CBC/PKCS5Padding结果一致
 
 * generateAESKey 生成AES的对称密钥
 
@@ -309,14 +286,16 @@ import { SM2, SM2Sync, AES, AESSync,xxxx} from '@yunkss/ef_crypto'
     console.error("密钥======:", aes);
 ```
 
-* encodeGCM 加密-GCM模式
+* encodeGCM 加密-GCM模式(2.0.0有改动)
+
+> 2.0.0起密文格式为IV(12字节)+密文+tag(16字节),与Java的AES/GCM/NoPadding互通;1.x的GCM密文无法在2.0.0解密
 
 ```
     let encodeGCM = await AES.encodeGCM('测试加密字符串Test!', aes);
     this.message = encodeGCM;
 ```
 
-* decodeGCM 解密-GCM模式
+* decodeGCM 解密-GCM模式(2.0.0有改动) 入参格式为IV(12字节)+密文+tag(16字节)
 
 ```
     let decodeGCM = await AES.decodeGCM(encodeGCM, aes);
@@ -379,7 +358,9 @@ import { SM2, SM2Sync, AES, AESSync,xxxx} from '@yunkss/ef_crypto'
     this.message = decode;
 ```
 
-##### 3.3DES的方法
+##### 3.3DES的方法(2.0.0有改动)
+
+> 2.0.0起3DES的IV为8字节,key/IV按长度自动识别utf8/hex/base64
 
 * generate3DESKey 生成3DES的对称密钥
 
@@ -425,32 +406,42 @@ import { SM2, SM2Sync, AES, AESSync,xxxx} from '@yunkss/ef_crypto'
     console.error("公钥:" + sm2.publicKey + "私钥:" + sm2.privateKey)
 ```
 
-* encode 加密
+* encode 加密(2.0.0有改动) isC1C3C2可选,默认false输出ASN.1格式,传true输出C1C3C2格式
+
+> 1.x的C1C3C2结果开头未拼接04,2.0.0起带04前缀,与Java(BouncyCastle)一致,Java端new SM2Engine(SM2Engine.Mode.C1C3C2)可直接解密
 
 ```
     let encode = await SM2.encode('测试SM2加密字符串CSX~~', sm2.publicKey);
     this.message = encode;
+    //加密为C1C3C2格式
+    let c1c3c2 = await SM2.encode('测试SM2加密字符串CSX~~', sm2.publicKey, true);
 ```
 
-* decode 解密
+* decode 解密(2.0.0有改动) 新增isC1C3C2参数,默认false为ASN.1格式,传true解密C1C3C2格式密文(如Java端生成),带不带04前缀都可以
 
 ```
     let decode = await SM2.decode(encode, sm2.privateKey);
     this.message = decode;
+    //解密C1C3C2格式密文
+    let plain = await SM2.decode(c1c3c2, sm2.privateKey, true);
 ```
 
-* sign 签名
+* sign 签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
     let sign = await SM2.sign('这个是SM2的验签字符串~~', sm2.privateKey);
     this.message = sign;
 ```
 
-* verify 验签
+* verify 验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
-    let verify = await SM2.verify(sign, '这个是SM2的验签字符串~~', sm2.publicKey);
-    this.message = verify;
+    let verify: boolean = await SM2.verify(sign, '这个是SM2的验签字符串~~', sm2.publicKey);
+    this.message = verify ? '验签成功' : '验签失败';
 ```
 
 * convertSM2PubKey 将服务器端生成的16进制的长度为130位的04开头的C1C3C2格式的SM2公钥转换为前端所需的ASN
@@ -491,7 +482,9 @@ import { SM2, SM2Sync, AES, AESSync,xxxx} from '@yunkss/ef_crypto'
     this.message = hmac1;
 ```
 
-##### 6.SM4的方法
+##### 6.SM4的方法(2.0.0有改动)
+
+> 2.0.0起key/IV按长度自动识别编码:长度等于所需字节数按utf8;长度为2倍且为hex按hex;否则按base64
 
 * generateSM4Key 生成SM4的对称密钥
 
@@ -581,18 +574,22 @@ import { SM2, SM2Sync, AES, AESSync,xxxx} from '@yunkss/ef_crypto'
     console.error( "公钥:" + ecdsa.publicKey + "私钥:" + ecdsa.privateKey)
 ```
 
-* sign 签名
+* sign 签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
     let sign = await ECDSA.sign('这个是ECDSA的验签字符串~~', ecdsa.privateKey);
     this.message = sign;
 ```
 
-* verify 验签
+* verify 验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
-    let verify = await ECDSA.verify(sign, '这个是ECDSA的验签字符串~~', ecdsa.publicKey);
-    this.message = verify;
+    let verify: boolean = await ECDSA.verify(sign, '这个是ECDSA的验签字符串~~', ecdsa.publicKey);
+    this.message = verify ? '验签成功' : '验签失败';
 ```
 
 ##### 9.ECDH的方法
@@ -991,7 +988,9 @@ POIkvzh8o+k+FaOmvU0CQBNhCHc2ufGNc88MZmTwxHpGom177f9p/YPiYcg5w3Ej
     let decodePem = RSASync.decode2048PKCS1Segment(encodePem, pemPriKey, 'base64', 'hex', true);
 ```
 
-* signPKCS1 1024位签名
+* signPKCS1 1024位签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
    /**
@@ -1027,7 +1026,9 @@ POIkvzh8o+k+FaOmvU0CQBNhCHc2ufGNc88MZmTwxHpGom177f9p/YPiYcg5w3Ej
 
 ```
 
-* sign2048PKCS1 2048位签名
+* sign2048PKCS1 2048位签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
    /**
@@ -1062,7 +1063,9 @@ POIkvzh8o+k+FaOmvU0CQBNhCHc2ufGNc88MZmTwxHpGom177f9p/YPiYcg5w3Ej
    let sign = RSASync.sign2048PKCS1('待签名的RSA的pem格式的字符串~', pemPriKey, 'base64', 'base64', true);
 ```
 
-* verifyPKCS1 1024位验签
+* verifyPKCS1 1024位验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
    /**
@@ -1073,7 +1076,7 @@ POIkvzh8o+k+FaOmvU0CQBNhCHc2ufGNc88MZmTwxHpGom177f9p/YPiYcg5w3Ej
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  返回结果编码方式(hex/base64)-默认不传为base64格式
    * @param isPem 秘钥是否为pem格式 - 默认为false
-   * @returns 验签结果
+   * @returns 验签是否通过(2.0.0起返回boolean)
    */
    
    //pem格式的key
@@ -1086,11 +1089,13 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    //key为pem格式时最后一个参数isPem需要为true
    //key为base64格式
    //待验签的内容为base64 
-   let verify =RSASync.verifyPKCS1(sign, '待签名的RSA的pem格式的字符串~', pemPubKey, 'base64', 'base64', true);
+   let verify: boolean = RSASync.verifyPKCS1(sign, '待签名的RSA的pem格式的字符串~', pemPubKey, 'base64', 'base64', true);
 
 ```
 
-* verify2048PKCS1 2048位验签
+* verify2048PKCS1 2048位验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
    /**
@@ -1101,7 +1106,7 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  返回结果编码方式(hex/base64)-默认不传为base64格式
    * @param isPem 秘钥是否为pem格式 - 默认为false
-   * @returns 验签结果
+   * @returns 验签是否通过(2.0.0起返回boolean)
    */
    
    //pem格式的key
@@ -1114,12 +1119,14 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    //key为pem格式时最后一个参数isPem需要为true
    //key为base64格式
    //待验签的内容为base64 
-   let verify =RSASync.verify2048PKCS1(sign, '待签名的RSA的pem格式的字符串~', pemPubKey, 'base64', 'base64', true);
+   let verify: boolean = RSASync.verify2048PKCS1(sign, '待签名的RSA的pem格式的字符串~', pemPubKey, 'base64', 'base64', true);
 ```
 
 * <s>pemToStrKey 将pem文件中的数据转换成公钥字符串支持1024/2048字节(RSASync中的加解密方法已经支持pem格式密钥)</s>
 
-##### 2.AESSync的方法
+##### 2.AESSync的方法(2.0.0有改动)
+
+> 2.0.0起iv先按keyCoding解析,长度不符时按长度自动识别utf8/hex/base64(如key为hex、iv为16位普通字符串)
 
 * generateAESKey 生成AES的对称密钥
 
@@ -1163,7 +1170,9 @@ eTXVu7hjXEqmrGXmgwIDAQAB
     let keyHex = AESSync.generateAESKey192('hex');
 ```
 
-* encodeGCM 加密-GCM模式
+* encodeGCM 加密-GCM模式(2.0.0有改动)
+
+> 2.0.0起密文格式为IV(12字节)+密文+tag(16字节),与Java的AES/GCM/NoPadding互通;1.x的GCM密文无法在2.0.0解密
 
 ```
    /**
@@ -1178,7 +1187,7 @@ eTXVu7hjXEqmrGXmgwIDAQAB
     let gcmEncode = AESSync.encodeGCM('测试AES-GCM加密~~~~', key, 'base64');
 ```
 
-* decodeGCM 解密-GCM模式
+* decodeGCM 解密-GCM模式(2.0.0有改动) 入参格式为IV(12字节)+密文+tag(16字节)
 
 ```
    /**
@@ -1463,7 +1472,9 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    let decode1 = AESSync.decodeECB192(encode1, '4eS1Q15z1@TFTe%eEf23fGFZf)2Rs588', 'utf8');
 ```
 
-##### 3.3DESSync的方法
+##### 3.3DESSync的方法(2.0.0有改动)
+
+> 2.0.0起3DES的IV为8字节,iv先按keyCoding解析,长度不符时按长度自动识别utf8/hex/base64
 
 * generate3DESKey 生成3DES的对称密钥
 
@@ -1561,7 +1572,9 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    let key = SM2Sync.generateSM2Key();
 ```
 
-* encode 加密
+* encode 加密(2.0.0有改动) 新增isC1C3C2参数
+
+> 传true输出C1C3C2格式,带04前缀,与Java(BouncyCastle)一致
 
 ```
    /**
@@ -1570,12 +1583,15 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @param pubKey  SM2公钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param resultCoding  返回结果编码方式(hex/base64)-默认不传为base64格式
+   * @param isC1C3C2  是否输出为C1C3C2格式(带04前缀),默认false输出ASN.1格式(2.0.0+)
    */
    let encode = SM2Sync.encode('测试SM2的加密~~~~', key.publicKey, 'base64');
    let encode = SM2Sync.encode('测试SM2的加密~~~~', key.publicKey, 'base64', 'hex');
+   //输出hex格式的C1C3C2密文
+   let c1c3c2 = SM2Sync.encode('测试SM2的加密~~~~', key.publicKey, 'base64', 'hex', true);
 ```
 
-* decode 解密
+* decode 解密(2.0.0有改动) 新增isC1C3C2参数
 
 ```
    /**
@@ -1584,12 +1600,17 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @param priKey    SM2私钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  入参字符串编码方式(hex/base64) - 不传默认为base64
+   * @param isC1C3C2  密文是否为C1C3C2格式(带不带04前缀均可),默认false为ASN.1格式(2.0.0+)
    */
    let decode = SM2Sync.decode(encode, key.privateKey, 'base64');
    let decode = SM2Sync.decode(encode, key.privateKey, 'base64', 'hex');
+   //解密hex格式的C1C3C2密文
+   let plain = SM2Sync.decode(c1c3c2, key.privateKey, 'base64', 'hex', true);
 ```
 
-* sign 签名
+* sign 签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
    /**
@@ -1603,7 +1624,9 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    let sign = SM2Sync.sign('测试SM2的加密~~~~', key.privateKey, 'base64');
 ```
 
-* verify 验签
+* verify 验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
    /**
@@ -1613,9 +1636,9 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @param pubKey  SM2公钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  入参字符串编码方式(hex/base64) - 不传默认为base64
-   * @returns 验签结果
+   * @returns 验签是否通过(2.0.0起返回boolean)
    */
-   let verify = SM2Sync.verify(sign, '测试SM2的加密~~~~', key.publicKey, 'base64');
+   let verify: boolean = SM2Sync.verify(sign, '测试SM2的加密~~~~', key.publicKey, 'base64');
 ```
 
 * convertSM2PubKey 将服务器端生成的16进制的长度为130位的04开头的C1C3C2格式的SM2公钥转换为前端所需的ASN
@@ -1624,8 +1647,8 @@ eTXVu7hjXEqmrGXmgwIDAQAB
     //C1C3C2格式的公钥字符串
     let pk = '04ba3bc3c5834d9ad1a7d81c4b49cf1209d2f28e4a97c73b75d6561792a2bfafe811e0284692006b0ce1b51f8aadfd65241d80eb979365048253408f5d705ec17b';
     //转换后的ASN.1格式的字符串
-    let s = await SM2.convertSM2PubKey(pk);
-    let code = await SM2.encode('加密字符~~~~~', s);
+    let s = SM2Sync.convertSM2PubKey(pk);
+    let code = SM2Sync.encode('加密字符~~~~~', s, 'hex');
     let ddd = code;
 ```
 
@@ -1635,8 +1658,8 @@ eTXVu7hjXEqmrGXmgwIDAQAB
     //C1C3C2格式的私钥字符串
     let pik = '7713d336bcbbffb8b7f9cab8db984a5c989a0b07697f569a06d5cd38e1351d07';
     //转换后的ASN.1格式的字符串
-    let dc = await SM2.convertSM2PriKey(pik);
-    let aaaa = await SM2.decode(ddd, dc);
+    let dc = SM2Sync.convertSM2PriKey(pik);
+    let aaaa = SM2Sync.decode(ddd, dc, 'hex');
     this.message = aaaa;
 ```
 
@@ -1666,7 +1689,9 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    let hmac = SM3Sync.hmac('测试SM3的hmac~~~~');
 ```
 
-##### 6.SM4Sync的方法
+##### 6.SM4Sync的方法(2.0.0有改动)
+
+> 2.0.0起iv先按keyCoding解析,长度不符时按长度自动识别utf8/hex/base64(如key为hex、iv为16位普通字符串)
 
 * generateSM4Key 生成SM4的对称密钥
 
@@ -1840,7 +1865,7 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @param resultCoding  返回结果编码方式(hex/base64)-不传默认为base64
    * @returns 摘要后的字符串
    */
-   let md5 = MD5Sync.digest('使用MD5进行摘要~~~');
+   let md5 = MD5.digest('使用MD5进行摘要~~~');
    this.message = md5;
 ```
 
@@ -1849,14 +1874,10 @@ eTXVu7hjXEqmrGXmgwIDAQAB
 ```
    //默认不传编码格式为hex
    let hash = MD5.hash('测试MD5散列算法hex~~~');
-   if (hash.getSuccess()) {
-     this.msg = hash;
-   }
+   this.msg = hash;
    //传入base64表示生成的为base64的散列值
    let hash64 = MD5.hash('测试MD5散列算法base64~~~', 'base64');
-   if (hash64.getSuccess()) {
-     this.msg = hash64;
-   }
+   this.msg = hash64;
 ```
 
 * hmac hmac
@@ -1867,14 +1888,10 @@ eTXVu7hjXEqmrGXmgwIDAQAB
 
   //默认不传编码格式为hex
   let hmac = MD5.hmac(key, '测试MD5-hmac算法hex~~~~~');
-  if (hmac.getSuccess()) {
-    this.msg = hmac;
-  }
+  this.msg = hmac;
   //传入base64表示生成的为base64的hmac值
   let hmac64 = MD5.hmac(key, '测试MD5-hmac算法base64~~~~~', 'base64');
-  if (hmac64.getSuccess()) {
-    this.msg = hmac64;
-  }
+  this.msg = hmac64;
 ```
 
 ##### 9.ECDSASync的方法
@@ -1888,11 +1905,12 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @returns ECDSA密钥{publicKey:公钥,privateKey:私钥}
    */
    let ecdsa = ECDSASync.generateECDSAKey();
-   console.error("generateECDSAKey:" + ecdsa.getSuccess() + "---" + ecdsa
-   + "\n" + "公钥:" + ecdsa.publicKey + "私钥:" + ecdsa.privateKey)
+   console.error("公钥:" + ecdsa.publicKey + "私钥:" + ecdsa.privateKey)
 ```
 
-* sign 签名
+* sign 签名(2.0.0有改动)
+
+> 1.x签名时数据被处理了两遍,Java端验签不通过;2.0.0已修复,与Java(BouncyCastle)互通,但1.x生成的旧签名在2.0.0上验签不通过,需要重新签名
 
 ```
    /**
@@ -1903,11 +1921,13 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @param resultCoding  返回结果编码方式(hex/base64) - 不传默认为base64
    * @returns  签名对象
    */
-   let sign = ECDSASync.sign('这个是ECDSA的验签字符串~~', ecdsa.privateKey);
+   let sign = ECDSASync.sign('这个是ECDSA的验签字符串~~', ecdsa.privateKey, 'base64');
    this.message = sign;
 ```
 
-* verify 验签
+* verify 验签(2.0.0有改动)
+
+> 1.x返回"验签成功,签名正确"/"验签失败,签名不正确"字符串,2.0.0起返回boolean
 
 ```
    /**
@@ -1917,10 +1937,10 @@ eTXVu7hjXEqmrGXmgwIDAQAB
    * @param pubKey  公钥
    * @param keyCoding  密钥编码方式(utf8/hex/base64) 普通字符串则选择utf8格式
    * @param dataCoding  入参字符串编码方式(hex/base64) - 不传默认为base64
-   * @returns 验签结果
+   * @returns 验签是否通过(2.0.0起返回boolean)
    */
-   let verify = ECDSASync.verify(sign, '这个是ECDSA的验签字符串~~', ecdsa.publicKey);
-   this.message = verify;
+   let verify: boolean = ECDSASync.verify(sign, '这个是ECDSA的验签字符串~~', ecdsa.publicKey, 'base64');
+   this.message = verify ? '验签成功' : '验签失败';
 ```
 
 ##### 10.ECDHSync的方法
@@ -2033,12 +2053,12 @@ eTXVu7hjXEqmrGXmgwIDAQAB
 
 ```
   let sha1 = SHA1.hash('测试SHA1散列算法~~~~~~~');
-  if (sha1.getSuccess()) {
-    this.msg = sha1;
-  }
+  this.msg = sha1;
 ```
 
-##### 13.SM2Convert的方法
+##### 13.SM2Convert的方法(2.0.0有改动)
+
+> 2.0.0起基于系统cryptoFramework.SM2CryptoUtil重写,修复坐标有前导0时转换结果出现undefined问题.原i2dSM2/i2cSM2/d2i/d2c实例方法保留,入参出参均为16进制字符串
 
 * i2dSM2 C1C3C2格式的字符串转换成ASN.1格式的字符
 
@@ -2058,7 +2078,7 @@ eTXVu7hjXEqmrGXmgwIDAQAB
     let asnKey = convert.i2cSM2('04开头的C1C2C3格式的加密字符串');
 ```
 
-* d2i ASN.1格式的字符串转换成C1C3C2格式的字符
+* d2i ASN.1格式的字符串转换成C1C3C2格式的字符(结果不带04前缀)
 
 ```
     //生成ASN1的key
@@ -2074,7 +2094,7 @@ eTXVu7hjXEqmrGXmgwIDAQAB
     this.msg = sm2X509Encode;
 ```
 
-* d2c ASN.1格式的字符串转换成C1C2C3格式的字符
+* d2c ASN.1格式的字符串转换成C1C2C3格式的字符(结果不带04前缀)
 
 ```
     //生成ASN1的key
@@ -2086,8 +2106,49 @@ eTXVu7hjXEqmrGXmgwIDAQAB
     //创建转换类
     let convert = new SM2Convert();
     //转换
-    let sm2X509Encode = convert.d2i(encode);
-    this.msg = sm2PubKey;
+    let sm2X509Encode = convert.d2c(encode);
+    this.msg = sm2X509Encode;
+```
+
+* der2C1C3C2 ASN.1(DER)格式密文转换成C1C3C2格式(2.0.0+) 静态方法,with04默认true带04前缀(与Java一致)
+
+```
+   /**
+   * ASN.1(DER) 密文转 C1C3C2 裸格式
+   * @param der DER格式密文
+   * @param with04 结果是否带 04 前缀,默认 true(与 Java 一致)
+   */
+   let c1c3c2: Uint8Array = SM2Convert.der2C1C3C2(der);
+```
+
+* der2C1C2C3 ASN.1(DER)格式密文转换成C1C2C3格式(2.0.0+) 静态方法,with04默认true带04前缀
+
+```
+   let c1c2c3: Uint8Array = SM2Convert.der2C1C2C3(der);
+```
+
+* c1c3c22Der C1C3C2格式密文转换成ASN.1(DER)格式(2.0.0+) 静态方法,带不带04前缀均可
+
+```
+   let der: Uint8Array = SM2Convert.c1c3c22Der(c1c3c2);
+```
+
+* c1c2c32Der C1C2C3格式密文转换成ASN.1(DER)格式(2.0.0+) 静态方法,带不带04前缀均可
+
+```
+   let der: Uint8Array = SM2Convert.c1c2c32Der(c1c2c3);
+```
+
+* derHex2C1C3C2Hex 16进制ASN.1(DER)密文转换成16进制C1C3C2密文(2.0.0+) 静态方法,with04默认true带04前缀
+
+```
+   let c1c3c2Hex = SM2Convert.derHex2C1C3C2Hex(derHex);
+```
+
+* c1c3c2Hex2DerHex 16进制C1C3C2密文转换成16进制ASN.1(DER)密文(2.0.0+) 静态方法,带不带04前缀均可
+
+```
+   let derHex = SM2Convert.c1c3c2Hex2DerHex(c1c3c2Hex);
 ```
 
 ## [eftool](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Feftool)工具类ohpm地址

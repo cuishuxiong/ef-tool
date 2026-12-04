@@ -2,40 +2,34 @@
 
 ## [v2.0.0] 2026-12
 
-### ⚠️升级须知
+### 🐣新特性(API18)
 
-* 最低兼容 API 18（5.1.0(18)），使用 API 26 编译和真机验证；还在 API 12～17 的项目请继续使用 1.x 版本
-* 子包之间改为精确版本依赖（统一 2.0.0），解决和 eftool 之间的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
-
-### ⚠️破坏性改动
-
-* 响应处理重写，不再依赖 `response.toJSON()`：非 2xx 一律返回 `error`（`error.code` 为 HTTP 状态码）；`false`/`0`/`null`、204 空响应、`text/*`、二进制都按原样返回[issuesIJS9NC](https://gitee.com/yunkss/ef-tool/issues/IJS9NC)[issuesIB7M8Q](https://gitee.com/yunkss/ef-tool/issues/IB7M8Q)[issuesIB97XV](https://gitee.com/yunkss/ef-tool/issues/IB97XV)[issuesIB94PR](https://gitee.com/yunkss/ef-tool/issues/IB94PR)[issuesIB573C](https://gitee.com/yunkss/ef-tool/issues/IB573C)[issuesIBCDOY](https://gitee.com/yunkss/ef-tool/issues/IBCDOY)[issuesIAR6DL](https://gitee.com/yunkss/ef-tool/issues/IAR6DL)
-* `downloadFile`/`downloadStream` 去掉泛型，返回 `EfRcpResponse<string>`，成功时 `data` 为文件保存路径
-* URL 参数自动编码
-
-### 🐣新特性
-
-* `EfRcpResponse` 新增 `statusCode`、`headers`[issuesIBERDG](https://gitee.com/yunkss/ef-tool/issues/IBERDG)
-* 多实例：`EfRcp.newInstance()`，`new EfRcpClientApi(instance)` 绑定指定实例；可在 `@Concurrent` 子线程中使用（该文件只能引入 `@yunkss/ef_rcp`）[issuesIB0IZJ](https://gitee.com/yunkss/ef-tool/issues/IB0IZJ)[issuesICG58C](https://gitee.com/yunkss/ef-tool/issues/ICG58C)
-* 请求参数新增 `extra`，自定义拦截器里通过 `efRcpConfig.getExtra(context.request)` 读取[issuesICO78J](https://gitee.com/yunkss/ef-tool/issues/ICO78J)
-* 单个请求可设 `timeout`、`proxy`；新增全局 `efRcp.setProxy()`[issuesICYHCL](https://gitee.com/yunkss/ef-tool/issues/ICYHCL)[issuesIBNDI0](https://gitee.com/yunkss/ef-tool/issues/IBNDI0)
-* 上传/下载支持每个请求单独设置 `onProgress`[issuesIBIY13](https://gitee.com/yunkss/ef-tool/issues/IBIY13)[issuesIBJEI0](https://gitee.com/yunkss/ef-tool/issues/IBJEI0)
-* 下载新增 `filePath` 自定义保存路径、`onStart(totalSize, headers)` 开始时回调文件大小；下载会带上 token、公共头、证书和 Loading[issuesIC2SQ8](https://gitee.com/yunkss/ef-tool/issues/IC2SQ8)[issuesICYKZC](https://gitee.com/yunkss/ef-tool/issues/ICYKZC)[issuesIATRU9](https://gitee.com/yunkss/ef-tool/issues/IATRU9)[issuesIAW80W](https://gitee.com/yunkss/ef-tool/issues/IAW80W)[issuesIB3UBX](https://gitee.com/yunkss/ef-tool/issues/IB3UBX)
-* 新增 `deleteForm`[issuesIBZMWF](https://gitee.com/yunkss/ef-tool/issues/IBZMWF)；`requestBaseParams` 新增 `params`（拼到 URL 上）
-* `efRcp.ignoreNullParams()` 去掉请求体和表单中值为 null 的字段[issuesID4AVC](https://gitee.com/yunkss/ef-tool/issues/ID4AVC)
-* 日志带 `[请求ID]` 前缀和耗时，Form/Multipart/对象入参能正常打印[issuesIB4D7L](https://gitee.com/yunkss/ef-tool/issues/IB4D7L)[issuesIB0OVL](https://gitee.com/yunkss/ef-tool/issues/IB0OVL)
-* Loading 文案支持 `ResourceStr`（可传 `$r()` 做多语言）
+* 最低兼容API18(5.1.0),使用API26编译,API12~17请继续使用1.x版本
+* 依赖的ef_core/ef_json改为精确版本2.0.0,解决与eftool的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
+* EfRcpResponse新增statusCode,headers[issuesIBERDG](https://gitee.com/yunkss/ef-tool/issues/IBERDG)
+* 新增EfRcp.newInstance()多实例,EfRcpClientApi可绑定指定实例,支持在@Concurrent子线程中请求[issuesIB0IZJ](https://gitee.com/yunkss/ef-tool/issues/IB0IZJ)[issuesICG58C](https://gitee.com/yunkss/ef-tool/issues/ICG58C)
+* 请求参数新增extra,自定义拦截器中通过efRcpConfig.getExtra读取[issuesICO78J](https://gitee.com/yunkss/ef-tool/issues/ICO78J)
+* 单个请求支持设置timeout,proxy,新增全局efRcp.setProxy()[issuesICYHCL](https://gitee.com/yunkss/ef-tool/issues/ICYHCL)[issuesIBNDI0](https://gitee.com/yunkss/ef-tool/issues/IBNDI0)
+* 上传下载支持单个请求设置onProgress[issuesIBIY13](https://gitee.com/yunkss/ef-tool/issues/IBIY13)[issuesIBJEI0](https://gitee.com/yunkss/ef-tool/issues/IBJEI0)
+* 下载新增filePath自定义保存路径,onStart回调文件大小,下载携带token,公共头,证书和Loading[issuesIC2SQ8](https://gitee.com/yunkss/ef-tool/issues/IC2SQ8)[issuesICYKZC](https://gitee.com/yunkss/ef-tool/issues/ICYKZC)[issuesIATRU9](https://gitee.com/yunkss/ef-tool/issues/IATRU9)[issuesIAW80W](https://gitee.com/yunkss/ef-tool/issues/IAW80W)[issuesIB3UBX](https://gitee.com/yunkss/ef-tool/issues/IB3UBX)
+* 新增deleteForm方法[issuesIBZMWF](https://gitee.com/yunkss/ef-tool/issues/IBZMWF),requestBaseParams新增params参数
+* 新增efRcp.ignoreNullParams()去除请求体中值为null的字段[issuesID4AVC](https://gitee.com/yunkss/ef-tool/issues/ID4AVC)
+* 日志带请求ID和耗时,Form/Multipart/对象入参可正常打印[issuesIB4D7L](https://gitee.com/yunkss/ef-tool/issues/IB4D7L)[issuesIB0OVL](https://gitee.com/yunkss/ef-tool/issues/IB0OVL)
+* Loading文案支持ResourceStr
 
 ### 🐞Bug修复
 
-* 业务码拦截器匹配不到数字/布尔类型的 code，支持 `a.b` 路径[issuesIBWAWF](https://gitee.com/yunkss/ef-tool/issues/IBWAWF)
-* `buildRequest` 的 content 默认空字符串导致 SSL 报错[issuesIBKNZ6](https://gitee.com/yunkss/ef-tool/issues/IBKNZ6)
-* 重复调用 `builder()` 重复添加拦截器[issuesIBDO4E](https://gitee.com/yunkss/ef-tool/issues/IBDO4E)
-* 单个请求设 `loading:false` 不生效；并发时 Loading 关不掉[issuesID4Z2A](https://gitee.com/yunkss/ef-tool/issues/ID4Z2A)
-* `post` 加 `isParams` 后请求体丢失[issuesIB8T89](https://gitee.com/yunkss/ef-tool/issues/IB8T89)
-* `postMultipartForm` 的 content-type 错误[issuesIBZS8M](https://gitee.com/yunkss/ef-tool/issues/IBZS8M)
-* 下载时目录已存在报错[issuesIBIVGC](https://gitee.com/yunkss/ef-tool/issues/IBIVGC)[issuesICTZ9R](https://gitee.com/yunkss/ef-tool/issues/ICTZ9R)
-* 全局进度回调覆盖超时配置、文件大小为 0 时进度为 NaN
+* 重写响应处理,非2xx统一返回error且error.code为HTTP状态码,false/0/null/204/文本/二进制按原样返回(不兼容旧版本)[issuesIJS9NC](https://gitee.com/yunkss/ef-tool/issues/IJS9NC)[issuesIB7M8Q](https://gitee.com/yunkss/ef-tool/issues/IB7M8Q)[issuesIB97XV](https://gitee.com/yunkss/ef-tool/issues/IB97XV)[issuesIB94PR](https://gitee.com/yunkss/ef-tool/issues/IB94PR)[issuesIB573C](https://gitee.com/yunkss/ef-tool/issues/IB573C)[issuesIBCDOY](https://gitee.com/yunkss/ef-tool/issues/IBCDOY)[issuesIAR6DL](https://gitee.com/yunkss/ef-tool/issues/IAR6DL)
+* downloadFile/downloadStream去除泛型,返回EfRcpResponse<string>,data为文件保存路径(不兼容旧版本)
+* URL参数自动编码(不兼容旧版本)
+* 优化业务码拦截器匹配不到数字/布尔类型code问题,支持a.b路径[issuesIBWAWF](https://gitee.com/yunkss/ef-tool/issues/IBWAWF)
+* 优化buildRequest的content默认空字符串导致SSL报错[issuesIBKNZ6](https://gitee.com/yunkss/ef-tool/issues/IBKNZ6)
+* 优化重复调用builder()重复添加拦截器[issuesIBDO4E](https://gitee.com/yunkss/ef-tool/issues/IBDO4E)
+* 优化单个请求设置loading:false不生效以及并发时Loading关不掉[issuesID4Z2A](https://gitee.com/yunkss/ef-tool/issues/ID4Z2A)
+* 优化post设置isParams后请求体丢失[issuesIB8T89](https://gitee.com/yunkss/ef-tool/issues/IB8T89)
+* 优化postMultipartForm的content-type错误[issuesIBZS8M](https://gitee.com/yunkss/ef-tool/issues/IBZS8M)
+* 优化下载时目录已存在报错[issuesIBIVGC](https://gitee.com/yunkss/ef-tool/issues/IBIVGC)[issuesICTZ9R](https://gitee.com/yunkss/ef-tool/issues/ICTZ9R)
+* 优化全局进度回调覆盖超时配置,文件大小为0时进度为NaN
 
 ## [v1.0.12] 2025-07
 

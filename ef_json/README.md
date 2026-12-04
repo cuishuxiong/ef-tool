@@ -1,6 +1,6 @@
 # <center>ef_json</center>
 
-# <center>V2.0.0(API18+)</center>
+# <center>V2.0.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -24,32 +24,6 @@
 | JSONUtil      | 提供JSON转换一系列判断方法           |
 | JSONValue     | 提供eftool中的JSON相关对象的类型定义   |
 
-## 🚀2.0.0 新增与变更
-
-> 最低兼容 API 18，使用 API 26 编译和真机验证。
-
-- 数字字符串不再被当成日期（只认带分隔符的日期字符串）；`parseObject` 不再把 `"123"`、`"true"` 转成数字或布尔值
-- `JSONObject` 按字段插入顺序输出
-- 字符串里带换行、带缩进格式的 JSON 都能正常解析
-- 需要拿到真正的类实例（可以调用类的方法）时，传入 `cls` 参数：
-
-```ts
-class User {
-  name: string = '';
-  getName(): string {
-    return this.name;
-  }
-}
-
-const user = JSONUtil.parseObject<User>('{"name":"csx"}', undefined, User);
-user.getName(); // csx
-
-const users = JSONUtil.parseArray<User>('[{"name":"a"},{"name":"b"}]', undefined, User);
-const obj = JSONObject.parseObject<User>('{"name":"csx"}', true, User);
-```
-
-完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
-
 ## 📦安装
 
 ### 🍊ohpm
@@ -63,6 +37,7 @@ ohpm install @yunkss/ef_json
 * 特殊说明
 
 > ef_json依赖于ef_core,故将依赖引入为dependencies方式,即开发者在使用ef_json时无需自行引入ef_core,ef_json会自动下载对应依赖版本
+> 2.0.0起最低兼容API18,API12~17请继续使用1.x版本
 
 ## 📦使用
 
@@ -75,6 +50,9 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
 类按需引入,项目需要使用那个就引入
 
 ### 2.ef_json使用API
+
+> 2.0.0起数字字符串(手机号、身份证号、yyyyMMdd等)不再被当成日期,只识别带分隔符的日期字符串,如yyyy-MM-dd、yyyy/MM/dd、yyyy-MM-dd HH:mm:ss
+> 2.0.0起字符串中带换行以及带缩进格式的JSON可正常解析
 
 #### 1.JSONValue的解释
 
@@ -93,7 +71,9 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
     let f = JSONObject.parse(j);
 ```
 
-* parseObject json字符串转换为实体对象
+* parseObject json字符串转换为实体对象,第二个参数为是否将日期字符串转换成日期对象默认为true,第三个参数cls为需要转换的类(2.0.0有改动)
+
+> 2.0.0新增cls参数,传入后返回该类的实例,可直接调用类中的方法,不传与1.x一致返回普通对象
 
 ```
     let userList = new Array<User>();
@@ -102,6 +82,8 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
     let person = new Person('测试', 12, true, new Date(), new User("uuid", "打撒吃的是草动次打次"), userList);
     let j = JSONObject.toJSONString(person);
     let o = JSONObject.parseObject<Person>(j);
+    //传入cls返回类实例(2.0.0+)
+    let u = JSONObject.parseObject<User>('{"id":"2345","name":"测试用户1"}', true, User);
 ```
 
 * toJSONString Object对象换为json字符串
@@ -124,7 +106,9 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
     let j = JSONObject.from<Person>(person);
 ```
 
-* toString 将本对象转换成json字符串
+* toString 将本对象转换成json字符串(2.0.0有改动)
+
+> 2.0.0起JSONObject按字段插入顺序输出,1.x中字段顺序不固定
 
 ```
     let jsonObj = new JSONObject();
@@ -322,7 +306,10 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
 ```
 
 * <s>parseObject
-  将传入的json字符串格式化为指定的实体对象,如果实体中有日期类型可以传入格式化format,不传默认为yyyy-MM-dd</s>
+  将传入的json字符串格式化为指定的实体对象,如果实体中有日期类型可以传入格式化format,不传默认为yyyy-MM-dd</s>(2.0.0有改动)
+
+> 2.0.0新增第三个参数cls,传入后返回该类的实例
+> 2.0.0起不再将"123"/"true"/单元素数组转为数字或布尔值,保持原样(不兼容1.x)
 
 ```
     let userList = new Array<User>();
@@ -332,10 +319,14 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
     //第二个参数为如果数据有日期类型时是否传入转换格式,不传默认为yyyy-MM-dd
     let str1 = JSONUtil.toJSONString(person,DateConst.YMD_HLINE_HMS);
     let p = JSONUtil.parseObject<Person>(str1,DateConst.YMD_HLINE_HMS);
+    //传入cls返回类实例(2.0.0+)
+    let u = JSONUtil.parseObject<User>('{"id":"2345","name":"测试用户1"}', undefined, User);
 ```
 
 * <s>parseArray
-  将传入的json字符串格式化为指定的实体对象集合,如果实体中有日期类型可以传入格式化format,不传默认为yyyy-MM-dd</s>
+  将传入的json字符串格式化为指定的实体对象集合,如果实体中有日期类型可以传入格式化format,不传默认为yyyy-MM-dd</s>(2.0.0有改动)
+
+> 2.0.0新增第三个参数cls,传入后集合中每个元素都返回该类的实例
 
 ```
      let listStr = JSONUtil.toJSONString(userList);
@@ -343,6 +334,8 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
      uList.forEach(item => {
        Logger.error(item.id, item.name);
      })
+     //传入cls返回类实例集合(2.0.0+)
+     let users = JSONUtil.parseArray<User>(listStr, undefined, User);
 ```
 
 * parseStringArray 将字符串格式Array转换成Array数组
@@ -353,7 +346,7 @@ import { JSONArray, JSONObject,xxxx} from '@yunkss/ef_json'
 
 * isJSONString 判断是否是字符串格式json
 
-* isNumber 是否是字符串
+* isNumber 判断是否是数字格式字符串
 
 ## [eftool](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Feftool)工具类ohpm地址
 

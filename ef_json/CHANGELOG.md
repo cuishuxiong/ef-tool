@@ -2,25 +2,22 @@
 
 ## [v2.0.0] 2026-12
 
-### ⚠️升级须知
+### 🐣新特性(API18)
 
-* 最低兼容 API 18（5.1.0(18)），使用 API 26 编译和真机验证；还在 API 12～17 的项目请继续使用 1.x 版本
-* 子包之间改为精确版本依赖（统一 2.0.0），解决和 eftool 之间的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
-
-### 🐣新特性
-
-* `JSONObject.parseObject`、`JSONUtil.parseObject`、`JSONUtil.parseArray` 新增 `cls` 参数，传入后返回该类的实例（基于 class-transformer）[issuesIBOIQT](https://gitee.com/yunkss/ef-tool/issues/IBOIQT)
-* `JSONObject` 按插入顺序输出字段[issuesIBETJ1](https://gitee.com/yunkss/ef-tool/issues/IBETJ1)
+* 最低兼容API18(5.1.0),使用API26编译,API12~17请继续使用1.x版本
+* 依赖的ef_core改为精确版本2.0.0,解决与eftool的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
+* JSONObject.parseObject/JSONUtil.parseObject/JSONUtil.parseArray新增cls参数,可返回类实例[issuesIBOIQT](https://gitee.com/yunkss/ef-tool/issues/IBOIQT)
+* JSONObject按插入顺序输出字段[issuesIBETJ1](https://gitee.com/yunkss/ef-tool/issues/IBETJ1)
 
 ### 🐞Bug修复
 
-* 数字字符串被解析成日期：只认带分隔符的日期字符串[issuesICNMRP](https://gitee.com/yunkss/ef-tool/issues/ICNMRP)[issuesIAT0XF](https://gitee.com/yunkss/ef-tool/issues/IAT0XF)
-* `JSONUtil.parseObject` 不再把 `"123"`、`"true"`、单元素数组转成数字或布尔值
-* 字符串数组解析后元素被拆成对象[issuesIAS4Y2](https://gitee.com/yunkss/ef-tool/issues/IAS4Y2)
-* 字符串里带换行时解析报错；带缩进格式的 JSON 也能解析[issuesIC7ITS](https://gitee.com/yunkss/ef-tool/issues/IC7ITS)
-* `JSONUtil.toJSONString` 嵌套对象被重复序列化、数字变成字符串
-* `JSONUtil.parseArray` 解析对象数组报错
-* `toString` 输出时正确转义引号和换行
+* 优化数字字符串被解析成日期问题,只识别带分隔符的日期字符串[issuesICNMRP](https://gitee.com/yunkss/ef-tool/issues/ICNMRP)[issuesIAT0XF](https://gitee.com/yunkss/ef-tool/issues/IAT0XF)
+* 优化JSONUtil.parseObject将"123"/"true"/单元素数组转为数字或布尔值问题(不兼容旧版本)
+* 优化字符串数组解析后元素被拆成对象问题[issuesIAS4Y2](https://gitee.com/yunkss/ef-tool/issues/IAS4Y2)
+* 优化字符串中带换行以及带缩进格式的JSON解析报错[issuesIC7ITS](https://gitee.com/yunkss/ef-tool/issues/IC7ITS)
+* 优化JSONUtil.toJSONString嵌套对象重复序列化,数字变成字符串问题
+* 优化JSONUtil.parseArray解析对象数组报错
+* 优化toString输出时引号和换行的转义
 
 ## [v1.0.3] 2025-07
 

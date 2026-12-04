@@ -1,12 +1,12 @@
 # <center>eftool</center>
 
-# <center>V3.0.0(API18+)</center>
+# <center>V3.0.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
 ## 📚简介
 
-`efTool`是一个功能丰富且易用的`兼容API 18 及以上`的**HarmonyOS工具库**，通过诸多实用工具类的使用，旨在帮助开发者快速、便捷地完成各类开发任务。
+`efTool`是一个功能丰富且易用的`兼容API18`的**HarmonyOS工具库**，通过诸多实用工具类的使用，旨在帮助开发者快速、便捷地完成各类开发任务。
 这些封装的工具涵盖了字符串、数字、集合、JSON等一系列操作，
 可以满足各种不同的开发需求。本人为Java开发,故封装思路借鉴Java的工具类Hutool，同时扩展了HarmonyOS的UI组件。
 
@@ -49,15 +49,17 @@ eftool = Efficient + Tool，Efficient是高效的表示，Tool表示工具。
 ohpm install @yunkss/eftool
 ```
 
-## 🚀3.0 升级说明【必读】
+## 升级说明
 
-3.0.0 是破坏性升级：**最低兼容 API 18（5.1.0(18)）**，使用 API 26 编译和真机验证。子包统一升级到 **2.0.0**，eftool 升级到 **3.0.0**，子包之间都是精确版本依赖，不会再出现版本冲突。
+> 3.0.0版本最低兼容API18,升级改动较大,升级需要保持充足时间
 
-还停留在 API 12～17 的项目请继续使用 2.0.x。
+> API12~17的项目请继续使用2.0.x版本
 
-### 1. 必须初始化 EfContext
+## 升级内容
 
-API 18 起全局的 `getContext()` 已废弃，3.0 统一通过 `EfContext` 获取 Context 和 UIContext，**需要在 UIAbility 里初始化**：
+1.最低兼容API18,使用API26编译,子包统一升级为2.0.0并改为精确版本依赖,不会再出现依赖冲突
+
+2.新增EfContext统一获取上下文,**需要在UIAbility中初始化**
 
 ```ts
 import { EfContext } from '@yunkss/eftool';
@@ -75,38 +77,43 @@ export default class EntryAbility extends UIAbility {
 }
 ```
 
-### 2. 破坏性改动清单
+3.ef_crypto与Java(BouncyCastle)互通,SM2(C1C3C2)、AES-CBC、AES-GCM、签名验签均可互相加解密/验签
 
-| 模块 | 改动 | 迁移方式 |
-|---|---|---|
-| 全部 | 最低 API 18；`getContext()` 改为 `EfContext` | 按上面初始化 |
-| ef_crypto | 所有 `verify` 返回 `boolean`（之前是字符串） | 判断 `if (await SM2.verify(...))` |
-| ef_crypto | 签名不再对数据处理两遍，2.x 生成的旧签名在 3.0 上会验不过 | 重新签名 |
-| ef_crypto | SM2 `encode(..., isC1C3C2=true)` 输出带 `04` 前缀，和 Java/BouncyCastle 一致 | `decode` 新增 `isC1C3C2` 参数，带不带 04 都能解 |
-| ef_crypto | AES-GCM 密文格式改为 `IV(12)+密文+tag(16)` | 2.x 的 GCM 密文无法解密（2.x 本身就跨进程解不开） |
-| ef_crypto | key/IV 按长度自动识别编码（utf8 / hex / base64），3DES 的 IV 改为 8 字节 | 和 Java 的 `AES/CBC/PKCS5Padding` 结果一致 |
-| ef_rcp | 非 2xx 一律返回 `error`，`error.code` 是 HTTP 状态码；响应按原样返回（false/0/null/204/文本/二进制） | 之前把错误页当 data 处理的地方要改为判断 `error` |
-| ef_rcp | `downloadFile`/`downloadStream` 去掉泛型，返回 `EfRcpResponse<string>`（data 是文件保存路径） | 去掉调用处的泛型 |
-| ef_rcp | URL 参数自动编码 | 之前自己先编码过的参数不要再编码 |
-| ef_axios | 错误码：有响应时是 HTTP 状态码，没有响应时是系统网络错误码（如 2300007） | 不要再依赖 `NaN`/`-1` |
-| ef_axios | 公共头和请求头同名时以**请求头**为准（2.x 是公共头覆盖请求头） | — |
-| ef_json | 数字字符串不再被当成日期；`parseObject` 不再把 `"123"`/`"true"` 转成数字/布尔 | 需要类实例时传 `cls` 参数 |
-| ef_core | Logger 重写：所有级别都按 1000 字符分段；`init` 的 ctx 可不传 | — |
-| ef_crypto_dto | 不再维护 | 改用 ef_crypto |
+4.efRcp响应处理重写,支持多实例以及在子线程(@Concurrent)中请求
 
-各模块的详细改动见对应模块的 `CHANGELOG.md`。
+5.efAxios错误码优化,支持动态公共请求头和响应统一预处理
 
-### 3. 子线程（@Concurrent）里使用 efRcp
+6.ef_json数字字符串不再被当成日期,parseObject支持返回类实例
 
-`@Concurrent` 函数所在的文件**只能引入 `@yunkss/ef_rcp`**，不能引入 `@yunkss/eftool` 总包，否则会把 UI 模块带进子线程导致报错。子线程里请用 `EfRcp.newInstance()` 新建实例：
+7.ef_crypto_dto不再维护,请改用ef_crypto
+
+## 不兼容改动
+
+1.所有模块:最低API18,`getContext()`改为`EfContext`,需按上面方式初始化
+
+2.ef_crypto:所有`verify`返回`boolean`(之前是字符串);签名不再对数据处理两遍,2.x生成的旧签名在3.0上验不过;SM2的C1C3C2输出带`04`前缀,`decode`新增`isC1C3C2`参数;AES-GCM密文格式改为`IV(12)+密文+tag(16)`;key/IV按长度自动识别utf8/hex/base64,3DES的IV改为8字节
+
+3.ef_rcp:非2xx一律返回`error`,`error.code`为HTTP状态码,响应按原样返回(false/0/null/204/文本/二进制);`downloadFile`/`downloadStream`去掉泛型,data为文件保存路径;URL参数自动编码,之前自己编码过的参数不要再编码
+
+4.ef_axios:有响应时错误码为HTTP状态码,无响应时为系统网络错误码(如2300007);公共头和请求头同名时以请求头为准
+
+5.ef_json:`parseObject`不再把`"123"`/`"true"`转成数字/布尔,需要类实例时传`cls`参数
+
+6.ef_core:Logger重写,所有级别都按1000字符分段
+
+> 各模块详细改动见对应模块的CHANGELOG.md
+
+## 子线程中使用efRcp
+
+> `@Concurrent`函数所在文件**只能引入`@yunkss/ef_rcp`**,不能引入`@yunkss/eftool`总包,否则会把UI模块带进子线程导致报错,子线程中请用`EfRcp.newInstance()`新建实例
 
 ```ts
-// RcpWorker.ets：只引入 ef_rcp
+// RcpWorker.ets:只引入ef_rcp
 import { EfRcp, EfRcpClientApi } from '@yunkss/ef_rcp';
 
 @Concurrent
 export async function requestInWorker(baseURL: string): Promise<string> {
-  //子线程拿不到主线程的单例,需要自己创建实例(子线程没有 UI,不会显示 Loading)
+  //子线程拿不到主线程的单例,需要自己创建实例(子线程没有UI,不会显示Loading)
   const inst = EfRcp.newInstance().setBaseURL(baseURL).create();
   const api = new EfRcpClientApi(inst);
   const res = await api.get<boolean>({ url: '/api/test/bool/true' });
@@ -114,11 +121,9 @@ export async function requestInWorker(baseURL: string): Promise<string> {
 }
 ```
 
-### 4. syscap 编译告警
-
-编译时 ef_crypto 等模块会出现 “The system capacity of this api is not supported on all devices” 告警。这是 API 26 SDK 给同一个接口标了两条带版本区间的 syscap 导致的工具链误报，对应能力在手机、平板、2in1 上都支持，不影响运行。
-
 * 特殊说明
+
+> 编译时ef_crypto等模块会出现"The system capacity of this api is not supported on all devices"告警,这是API26 SDK的syscap标注导致的工具链误报,对应能力在手机、平板、2in1上都支持,不影响运行
 
 > eftool拆分后默认保持全量包
 
@@ -126,7 +131,7 @@ export async function requestInWorker(baseURL: string): Promise<string> {
 
 ## 🛠️版本说明【重要】
 
-> - <span style='color:red;'>3.0.x版本系列兼容**API18**及以上(子包2.0.x)</span>
+> - <span style='color:red;'>3.0.x版本系列兼容**API18**(子包2.0.x)</span>
 
 > - <span style='color:red;'>2.0.x版本系列兼容**API12**</span>
 

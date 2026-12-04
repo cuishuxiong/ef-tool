@@ -111,6 +111,13 @@ export class CryptoRegression {
       const g = AESSync.encodeGCM(f.plain, f.aesKey, 'utf8', 'base64');
       return AESSync.decodeGCM(g, f.aesKey, 'utf8', 'base64') === f.plain;
     });
+    // AES-192 的 IV 必须是 16 字节(只有 3DES 是 8 字节)
+    await CryptoRegression.attempt('AESSync-CBC192往返', async () => {
+      const k192 = AESSync.generateAESKey192('base64');
+      const iv16 = '1234567890abcdef';
+      const c = AESSync.encodeCBC192(f.plain, k192, iv16, 'base64', 'hex');
+      return AESSync.decodeCBC192(c, k192, iv16, 'base64', 'hex') === f.plain;
+    });
     await CryptoRegression.attempt('SM2加密C1C3C2(04开头)', async () => {
       out.sm2Cipher = await SM2.encode(f.plain, pubKey, true);
       return out.sm2Cipher.startsWith('04') && await SM2.decode(out.sm2Cipher, priKey, true) === f.plain;

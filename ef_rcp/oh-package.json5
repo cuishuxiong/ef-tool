@@ -13,7 +13,10 @@
     "formData",
     "efRcp"
   ],
-  "author": "csx",
+  "author": {
+    "name": "csx",
+    "url": "https://gitee.com/yunkss"
+  },
   "description": "eftool的rcp网络请求封装包,封装了rcp的统一请求拦截,上传,下载,post,get等提供一系列快捷操作方法.",
   "main": "Index.ets",
   "repository": "https://gitee.com/yunkss/ef-tool.git",

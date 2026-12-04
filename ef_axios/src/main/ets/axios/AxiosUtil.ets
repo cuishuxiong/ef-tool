@@ -361,9 +361,9 @@ export class efAxiosParams {
    */
   static isLoading: boolean = true;
   /**
-   * 全局loading的加载内容,默认值为[努力获取数据中,请稍后...]
+   * 全局loading的加载内容,不设置时使用EfAxiosConst.loadingTxt(默认值为[努力获取数据中,请稍后...])
    */
-  static loadingTxt: ResourceStr = EfAxiosConst.loadingTxt;
+  static loadingTxt?: ResourceStr;
   /**
    * 是否开启日志
    */
@@ -408,7 +408,7 @@ efAxios.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   if (efAxiosParams.isLoading) {
     loadingRequests.add(config);
     await WinLoadingUtil.showLoading({
-      content: efAxiosParams.loadingTxt,
+      content: efAxiosParams.loadingTxt ?? EfAxiosConst.loadingTxt,
       imgLayout: ImgLayout.TOP,
       layoutShape: LoadingShape.SQUARE
     });

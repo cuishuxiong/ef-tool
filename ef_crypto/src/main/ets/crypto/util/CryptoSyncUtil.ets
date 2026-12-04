@@ -218,7 +218,7 @@ export class CryptoSyncUtil {
     //创建加密器
     let cipher = crypto.createCipher(symEncryptName);
     //初始化加密
-    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding, keyName === 192 ? 8 : 16));
+    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding, symAlgName.startsWith('3DES') ? 8 : 16));
     //封装加密所需数据
     let encode = new util.TextEncoder();
     //开始加密
@@ -277,7 +277,7 @@ export class CryptoSyncUtil {
     //创建解密器
     let cipher = crypto.createCipher(symEncryptName);
     //初始化解密
-    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding, keyName === 192 ? 8 : 16));
+    cipher.initSync(mode, symKey, CryptoSyncUtil.genIvParamsSpec(iv, keyCoding, symAlgName.startsWith('3DES') ? 8 : 16));
     //解密
     let updateOutput = cipher.doFinalSync({ data: StrAndUintUtil.strContent2Uint8Array(str, dataCoding) });
     return StrAndUintUtil.unitArray2StrCoding(updateOutput.data, 'utf8');

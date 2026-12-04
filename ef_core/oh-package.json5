@@ -13,7 +13,10 @@
     "随机数",
     "字符串"
   ],
-  "author": "csx",
+  "author": {
+    "name": "csx",
+    "url": "https://gitee.com/yunkss"
+  },
   "description": "eftool的核心封装包,封装了常用工具类如字符串、正则、身份证、格式校验、日期、手机号、base64等,提供一系列快捷操作方法.",
   "main": "Index.ets",
   "repository": "https://gitee.com/yunkss/ef-tool.git",

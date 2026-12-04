@@ -2,27 +2,22 @@
 
 ## [v2.0.0] 2026-12
 
-### ⚠️升级须知
+### 🐣新特性(API18)
 
-* 最低兼容 API 18（5.1.0(18)），使用 API 26 编译和真机验证；还在 API 12～17 的项目请继续使用 1.x 版本
-* 子包之间改为精确版本依赖（统一 2.0.0），解决和 eftool 之间的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
-
-### ⚠️破坏性改动
-
-* 所有 `verify` 方法（SM2/RSA/ECDSA，同步和异步）改为返回 `boolean`[issuesIB5TEO](https://gitee.com/yunkss/ef-tool/issues/IB5TEO)
-* 修复签名时数据被处理两遍的问题（之前先 `update(data)` 再 `sign(data)`，Java 端验不过）。**2.x 生成的旧签名在新版本上会验不过**
-* AES-GCM 重写：密文格式改为 `IV(12字节)+密文+tag(16字节)`，和 Java 的 `AES/GCM/NoPadding` 兼容。旧版把 IV 和 tag 存在进程内静态变量里，换进程就解不开
-* SM2 `encode(..., isC1C3C2=true)` 输出带 `04` 前缀的 C1C3C2，和 Java/BouncyCastle 一致[issuesIDOEFP](https://gitee.com/yunkss/ef-tool/issues/IDOEFP)[issuesIFVABN](https://gitee.com/yunkss/ef-tool/issues/IFVABN)
-
-### 🐣新特性
-
-* `SM2.decode`/`SM2Sync.decode` 新增 `isC1C3C2` 参数，带不带 `04` 前缀都能解
-* `SM2Convert` 新增静态方法 `der2C1C3C2`、`der2C1C2C3`、`c1c3c22Der`、`c1c2c32Der`、`derHex2C1C3C2Hex`、`c1c3c2Hex2DerHex`；旧的 `d2i/i2dSM2/d2c/i2cSM2` 保留
+* 最低兼容API18(5.1.0),使用API26编译,API12~17请继续使用1.x版本
+* 依赖的ef_core改为精确版本2.0.0,解决与eftool的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
+* SM2.decode/SM2Sync.decode新增isC1C3C2参数,带不带04前缀都能解密
+* SM2Convert新增der2C1C3C2,der2C1C2C3,c1c3c22Der,c1c2c32Der,derHex2C1C3C2Hex,c1c3c2Hex2DerHex静态方法
+* SM2(C1C3C2),AES-CBC,AES-GCM,签名验签与Java(BouncyCastle)互通测试通过
 
 ### 🐞Bug修复
 
-* SM2 密文格式转换改用系统 `cryptoFramework.SM2CryptoUtil`，修复坐标有前导 0 时结果里出现 undefined 的问题[issuesICN0QG](https://gitee.com/yunkss/ef-tool/issues/ICN0QG)
-* AES-CBC 结果和 Java `AES/CBC/PKCS5Padding` 不一致：key/IV 按长度自动识别编码（长度等于字节数按 utf8，2 倍且为 hex 按 hex，否则按 base64）；3DES 的 IV 改为 8 字节[issuesID29QM](https://gitee.com/yunkss/ef-tool/issues/ID29QM)[issuesIBFI4Q](https://gitee.com/yunkss/ef-tool/issues/IBFI4Q)[issuesIAWMSJ](https://gitee.com/yunkss/ef-tool/issues/IAWMSJ)
+* 所有verify方法(SM2/RSA/ECDSA,同步和异步)返回值改为boolean(不兼容旧版本)[issuesIB5TEO](https://gitee.com/yunkss/ef-tool/issues/IB5TEO)
+* 修复签名时数据被处理两遍导致Java端验签失败,旧版本生成的签名无法在新版本验签(不兼容旧版本)
+* 修复SM2使用C1C3C2格式时开头未拼接04问题,与Java/BouncyCastle保持一致[issuesIDOEFP](https://gitee.com/yunkss/ef-tool/issues/IDOEFP)[issuesIFVABN](https://gitee.com/yunkss/ef-tool/issues/IFVABN)
+* 修复SM2密文格式转换时坐标有前导0结果出现undefined问题[issuesICN0QG](https://gitee.com/yunkss/ef-tool/issues/ICN0QG)
+* 重写AES-GCM,密文格式改为IV(12)+密文+tag(16),可与Java的AES/GCM/NoPadding互通(不兼容旧版本)
+* 优化AES-CBC与Java的AES/CBC/PKCS5Padding结果不一致问题,key/IV按长度自动识别utf8/hex/base64,3DES的IV改为8字节[issuesID29QM](https://gitee.com/yunkss/ef-tool/issues/ID29QM)[issuesIBFI4Q](https://gitee.com/yunkss/ef-tool/issues/IBFI4Q)[issuesIAWMSJ](https://gitee.com/yunkss/ef-tool/issues/IAWMSJ)
 
 ## [v1.0.2] 2025-07
 

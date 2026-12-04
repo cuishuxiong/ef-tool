@@ -7,7 +7,10 @@
     "录音",
     "音频播放"
   ],
-  "author": "万少",
+  "author": {
+    "name": "万少",
+    "url": "https://gitee.com/yunkss/ef-tool"
+  },
   "description": "eftool的音频相关封装包,封装了常用的播放，暂停，快进，设置url等,提供一系列快捷操作方法.",
   "main": "Index.ets",
   "repository": "https://gitee.com/yunkss/ef-tool.git",

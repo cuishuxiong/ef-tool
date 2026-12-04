@@ -2,14 +2,13 @@
 
 ## [v2.0.0] 2026-12
 
-### ⚠️升级须知
+### 🐣新特性(API18)
 
-* 最低兼容 API 18（5.1.0(18)），使用 API 26 编译和真机验证；还在 API 12～17 的项目请继续使用 1.x 版本
-* 子包之间改为精确版本依赖（统一 2.0.0），解决和 eftool 之间的依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)
+* 最低兼容API18(5.1.0),使用API26编译,API12~17请继续使用1.x版本
 
-### 🐞功能优化
+### 🐞Bug修复
 
-* 废弃的 `promptAction` 调用改为 UIContext 调用
+* 废弃的promptAction调用改为UIContext调用
 
 ## [v1.1.1] 2025-01
 

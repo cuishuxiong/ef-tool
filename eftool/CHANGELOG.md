@@ -2,29 +2,35 @@
 
 ## [v3.0.0] 2026-12
 
-### ⚠️升级须知
+### 🐣新特性(API18)
 
-* 最低兼容 API 18（5.1.0(18)），使用 API 26 编译和真机验证；API 12～17 的项目请继续使用 2.0.x
-* **需要在 UIAbility 中初始化 `EfContext`**，详见 README 的“3.0 升级说明”
-* 子包统一升级到 2.0.0 并使用精确版本依赖，解决依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)[issuesID3SHN](https://gitee.com/yunkss/ef-tool/issues/ID3SHN)[issuesIBC59A](https://gitee.com/yunkss/ef-tool/issues/IBC59A)
-* `ef_crypto_dto` 不再维护
+* 最低兼容API18(5.1.0),使用API26编译,API12~17请继续使用2.0.x版本
+* 新增EfContext统一获取上下文,需在UIAbility中初始化,详见README中的3.0升级说明
+* 子包统一升级为2.0.0并改为精确版本依赖,解决依赖冲突[issuesIBIRCW](https://gitee.com/yunkss/ef-tool/issues/IBIRCW)[issuesID3SHN](https://gitee.com/yunkss/ef-tool/issues/ID3SHN)[issuesIBC59A](https://gitee.com/yunkss/ef-tool/issues/IBC59A)
+* ef_crypto_dto不再维护,请改用ef_crypto
 
-### 🐣子包升级
+### 🐞功能优化
 
-* ef_core 2.0.0：新增 EfContext；Logger 重写，长日志分段打印
-* ef_json 2.0.0：数字字符串不再被当成日期；字段按插入顺序输出；`parseObject` 支持返回类实例
-* ef_crypto 2.0.0：SM2 C1C3C2、AES-CBC/GCM、签名和 Java/BouncyCastle 互通；`verify` 返回 boolean
-* ef_rcp 2.0.0：响应处理重写（非 2xx 即 error、暴露 statusCode/headers）；多实例和子线程请求；单请求进度、超时、代理、extra 透传
-* ef_axios 2.0.0：错误码修正；动态公共头；响应统一预处理；Loading 计数修复
-* ef_ui 2.0.0：Toast/Dialog 样式扩展；状态栏设置；平板适配
-* ef_audio 2.0.0：废弃接口替换
-
-### 🐞eftool 自身
-
-* 废弃接口替换：`getContext` → `EfContext`；`ImageUtil` 的 `PhotoViewPicker.save` → `DocumentViewPicker.save`、`packing` → `packToData`；`decodeWithStream` → `decodeToString`
-* 示例工程整理：Home 改为演示入口列表，修复登录后黑屏、efUI/efAxios/efCrypto 页面空白[issuesIDAXD7](https://gitee.com/yunkss/ef-tool/issues/IDAXD7)
-
-各子包详细改动见对应模块的 CHANGELOG.md。
+* 升级ef_core为2.0.0版本
+    * 新增EfContext
+    * Logger重写,长日志分段打印[issuesIAREKS](https://gitee.com/yunkss/ef-tool/issues/IAREKS)
+* 升级ef_json为2.0.0版本
+    * 数字字符串不再被当成日期[issuesICNMRP](https://gitee.com/yunkss/ef-tool/issues/ICNMRP)
+    * parseObject支持返回类实例[issuesIBOIQT](https://gitee.com/yunkss/ef-tool/issues/IBOIQT)
+* 升级ef_crypto为2.0.0版本
+    * SM2(C1C3C2),AES,签名与Java互通[issuesIDOEFP](https://gitee.com/yunkss/ef-tool/issues/IDOEFP)[issuesID29QM](https://gitee.com/yunkss/ef-tool/issues/ID29QM)
+    * verify返回值改为boolean(不兼容旧版本)[issuesIB5TEO](https://gitee.com/yunkss/ef-tool/issues/IB5TEO)
+* 升级ef_rcp为2.0.0版本
+    * 重写响应处理,非2xx返回error(不兼容旧版本)[issuesIJS9NC](https://gitee.com/yunkss/ef-tool/issues/IJS9NC)
+    * 新增多实例与子线程请求[issuesIB0IZJ](https://gitee.com/yunkss/ef-tool/issues/IB0IZJ)
+    * 单个请求支持进度,超时,代理,extra透传
+* 升级ef_axios为2.0.0版本
+    * 优化错误码(不兼容旧版本)[issuesIBF46L](https://gitee.com/yunkss/ef-tool/issues/IBF46L)
+    * 新增动态公共请求头与响应统一预处理[issuesICTE5E](https://gitee.com/yunkss/ef-tool/issues/ICTE5E)[issuesIAUKF9](https://gitee.com/yunkss/ef-tool/issues/IAUKF9)
+* 升级ef_ui为2.0.0版本
+    * Toast/Dialog样式扩展,新增状态栏设置,平板适配[issuesID223X](https://gitee.com/yunkss/ef-tool/issues/ID223X)[issuesIATV7Y](https://gitee.com/yunkss/ef-tool/issues/IATV7Y)
+* ImageUtil等废弃接口替换为API18推荐接口
+* 优化示例工程登录后黑屏以及部分页面空白问题[issuesIDAXD7](https://gitee.com/yunkss/ef-tool/issues/IDAXD7)
 
 ## [v2.0.3] 2024-11
 
