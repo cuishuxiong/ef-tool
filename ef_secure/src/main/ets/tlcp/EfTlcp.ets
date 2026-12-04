@@ -215,6 +215,10 @@ export class EfTlcp {
         return `服务端证书校验失败(${message}),请确认caPath是签发服务端证书的CA根证书,证书的IP/域名与url一致`;
       case 2300077:
         return `CA证书不存在或无法读取(${message}),请检查caPath`;
+      case 2300056:
+        return `接收数据失败(${message}),握手已完成但服务端异常断开,请确认服务端返回了完整HTTP响应(带Content-Length)`;
+      case 2300999:
+        return `TLCP握手失败(${message}),常见原因:caPath不是签发服务端证书的CA、服务端不接受客户端证书、证书扩展不在系统支持范围内`;
       default:
         return `TLCP请求失败(${err.code}:${message})`;
     }

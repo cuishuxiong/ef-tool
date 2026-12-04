@@ -45,7 +45,7 @@ ohpm install @yunkss/ef_secure
 
 * 特殊说明
 
-> ef_secure依赖ef_core、ef_crypto、ef_rcp(均为2.0.0),会自动下载,无需单独安装
+> ef_secure依赖ef_core 2.0.0、ef_crypto 2.0.0、ef_rcp 2.1.0,会自动下载,无需单独安装
 > 最低兼容API18;TLCP需要API20(HarmonyOS 6.0)及以上
 > 使用前需在UIAbility中初始化EfContext(见ef_core)
 

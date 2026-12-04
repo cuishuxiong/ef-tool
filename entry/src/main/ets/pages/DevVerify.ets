@@ -13,6 +13,7 @@ import { JsonRegression } from '../common/JsonRegression';
 import { AxiosRegression } from '../common/AxiosRegression';
 import { P3Regression } from '../common/P3Regression';
 import { SecureRegression } from '../common/SecureRegression';
+import { TlcpRegression } from '../common/TlcpRegression';
 
 @Entry
 @Component
@@ -144,6 +145,15 @@ struct DevVerify {
           this.result = 'secure回归执行中...';
           try {
             this.result = await SecureRegression.run();
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button('tlcp回归').id('tlcpRegression').onClick(async () => {
+          this.result = 'tlcp回归执行中...';
+          try {
+            this.result = await TlcpRegression.run();
           } catch (e) {
             let err = e as Error;
             this.result = `异常: ${err.message}\n${err.stack}`;
