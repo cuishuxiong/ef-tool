@@ -1,5 +1,14 @@
 # Changelog
 
+## [v2.1.0] 2026-12
+
+### 🐣新特性(API18)
+
+* 新增sse()流式请求,按SSE规范解析data/event/id/retry、多行data、心跳注释和[DONE],支持POST+JSON请求体、取消、空闲超时,沿用baseURL、公共头、token、日志
+* 新增stream()原始流式请求,用于NDJSON、纯文本等非SSE格式的流式接口,onText自动处理被拆开的UTF-8字符
+* 流式请求非2xx时走onError,error.code为HTTP状态码,error.message为服务端返回内容
+* 新增EfSseMessage、EfSseParser,streamParams新增withToken控制是否携带全局token
+
 ## [v2.0.0] 2026-12
 
 ### 🐣新特性(API18)

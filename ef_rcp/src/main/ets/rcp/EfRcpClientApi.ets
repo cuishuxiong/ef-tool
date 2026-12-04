@@ -28,11 +28,48 @@ import { RcpImgLayout, RcpLoadingShape } from '../ui/rcpLoadingTypes';
 import { EfRcpError } from './EfRcpError';
 import { EfRcpResponse } from './EfRcpResponse';
 import { RcpResponseUtil } from './RcpResponseUtil';
+import { EfSseMessage, EfSseParser } from './EfSseParser';
+import { util } from '@kit.ArkTS';
 
 /**
  * 自定义的响应处理(用于下载等场景)
  */
 type ResponseHandler<E> = (response: rcp.Response) => EfRcpResponse<E>;
+
+/**
+ * 取消流式请求的函数(2.1.0新增),sse()/stream() 的返回值,调用即取消
+ */
+export type EfRcpCancel = () => void;
+
+/**
+ * 流式请求内部使用的处理器
+ */
+interface StreamHandler {
+  /**
+   * 连接成功
+   */
+  onOpen?: (statusCode: number, headers: rcp.ResponseHeaders) => void;
+  /**
+   * 收到一段 2xx 的响应数据
+   */
+  onChunk: (chunk: ArrayBuffer) => void;
+  /**
+   * 数据正常接收完毕
+   */
+  onFinish: () => void;
+  /**
+   * 出错
+   */
+  onError?: (err: EfRcpError) => void;
+  /**
+   * 结束
+   */
+  onClose?: () => void;
+  /**
+   * 拿不到状态码时(API18/19),根据 content-type 判断是否可以直接按成功处理
+   */
+  isStreamType: (contentType: string) => boolean;
+}
 
 /**
  * @Author csx
@@ -66,14 +103,15 @@ export class EfRcpClientApi {
    * 构建请求的header
    * @param headers 传入的自定义header
    * @param defaultContentType 未指定content-type时使用的默认值,传空字符串表示不发送content-type(如下载)
+   * @param withToken 是否携带全局token,默认true
    * @returns 拼接完公共系列全部完整header
    */
-  private buildHeaders(headers?: Record<string, string>, defaultContentType: string = 'application/json'):
-    rcp.RequestHeaders {
+  private buildHeaders(headers?: Record<string, string>, defaultContentType: string = 'application/json',
+    withToken: boolean = true): rcp.RequestHeaders {
     //需要添加的header对象
     let addHead: rcp.RequestHeaders = {};
     //是否需要拼接token
-    if (efRcpConfig.token.tokenValue) {
+    if (withToken && efRcpConfig.token.tokenValue) {
       if (efRcpConfig.token.tokenName && efRcpConfig.token.tokenName != 'authorization') {
         addHead[efRcpConfig.token.tokenName] = efRcpConfig.token.tokenValue;
       } else {
@@ -178,14 +216,15 @@ export class EfRcpClientApi {
    * @param method 请求方式
    * @param url 最终请求地址(未拼接baseURL)
    * @param defaultContentType 默认content-type
+   * @param withToken 是否携带全局token,默认true
    */
   private buildRequest(param: efRcpConfig.commonParams, method: string, url: string,
-    defaultContentType: string = 'application/json'): rcp.Request {
+    defaultContentType: string = 'application/json', withToken: boolean = true): rcp.Request {
     if (param.baseURL) {
       url = param.baseURL + url;
     }
     const request = new rcp.Request(url, method as rcp.HttpMethod,
-      this.buildHeaders(param.headers, defaultContentType), undefined,
+      this.buildHeaders(param.headers, defaultContentType, withToken), undefined,
       this.buildCookies(param.cookies));
     EfRcpClientApi.rawUrls.set(request.id, url);
     //自定义参数,供拦截器读取
@@ -484,6 +523,315 @@ export class EfRcpClientApi {
       EfRcpClientApi.setJsonContent(request, patchParam.query);
     }
     return this.execute<E>(request, patchParam, cls, securityCfg);
+  }
+
+  /**
+   * SSE 流式请求(2.1.0新增),用于大模型对话、服务端推送等 text/event-stream 接口
+   * 沿用全局 baseURL、公共头、token、日志、拦截器;按 SSE 规范解析 data/event/id/retry、多行 data,自动忽略心跳和 [DONE]
+   * @param sseParam 请求入参,详见efRcpConfig.streamParams;传了 query 默认用 POST + JSON 请求体
+   * @param sseEvent 回调,详见efRcpConfig.sseEvent,onMessage 必填
+   * @param securityCfg 本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
+   * @returns 取消函数,调用即取消请求(取消后只回调 onClose,不回调 onError)
+   */
+  sse(sseParam: efRcpConfig.streamParams, sseEvent: efRcpConfig.sseEvent,
+    securityCfg?: efRcpConfig.securityCfg): EfRcpCancel {
+    //1.文本解码器,stream模式下被拆开的汉字会留到下一块再解码
+    const decoder = util.TextDecoder.create('utf-8', { ignoreBOM: false });
+    //2.SSE解析器,每解析出一条消息就回调 onMessage
+    const parser = new EfSseParser((msg: EfSseMessage) => {
+      EfRcpClientApi.safeCall(() => sseEvent.onMessage(msg));
+    });
+    //3.发起流式请求
+    return this.openStream(sseParam, 'text/event-stream', {
+      onOpen: sseEvent.onOpen,
+      onChunk: (chunk: ArrayBuffer) => {
+        parser.feed(decoder.decodeToString(new Uint8Array(chunk), { stream: true }));
+      },
+      onFinish: () => {
+        parser.feed(decoder.decodeToString(new Uint8Array(0), { stream: false }));
+        parser.end();
+      },
+      onError: sseEvent.onError,
+      onClose: sseEvent.onClose,
+      isStreamType: (contentType: string) => contentType.includes('event-stream')
+    }, securityCfg);
+  }
+
+  /**
+   * 原始流式请求(2.1.0新增),用于不是 SSE 格式的流式接口(如 NDJSON、纯文本流),边收边回调
+   * @param streamParam 请求入参,详见efRcpConfig.streamParams;传了 query 默认用 POST + JSON 请求体
+   * @param streamEvent 回调,详见efRcpConfig.streamEvent,onData 为原始字节,onText 为解码后的文本
+   * @param securityCfg 本次请求需要更换的证书入参信息,详见efRcpConfig.securityCfg,不需要则不传
+   * @returns 取消函数,调用即取消请求(取消后只回调 onClose,不回调 onError)
+   */
+  stream(streamParam: efRcpConfig.streamParams, streamEvent: efRcpConfig.streamEvent,
+    securityCfg?: efRcpConfig.securityCfg): EfRcpCancel {
+    //1.需要文本时才创建解码器
+    const decoder = streamEvent.onText ? util.TextDecoder.create('utf-8', { ignoreBOM: false }) : undefined;
+    //2.发起流式请求
+    return this.openStream(streamParam, '*/*', {
+      onOpen: streamEvent.onOpen,
+      onChunk: (chunk: ArrayBuffer) => {
+        if (streamEvent.onData) {
+          const onData = streamEvent.onData;
+          EfRcpClientApi.safeCall(() => onData(chunk));
+        }
+        if (decoder && streamEvent.onText) {
+          const text = decoder.decodeToString(new Uint8Array(chunk), { stream: true });
+          const onText = streamEvent.onText;
+          if (text) {
+            EfRcpClientApi.safeCall(() => onText(text));
+          }
+        }
+      },
+      onFinish: () => {
+        if (decoder && streamEvent.onText) {
+          const text = decoder.decodeToString(new Uint8Array(0), { stream: false });
+          const onText = streamEvent.onText;
+          if (text) {
+            EfRcpClientApi.safeCall(() => onText(text));
+          }
+        }
+      },
+      onError: streamEvent.onError,
+      onClose: streamEvent.onClose,
+      isStreamType: (contentType: string) => true
+    }, securityCfg);
+  }
+
+  /**
+   * 执行用户回调,回调里的异常不影响后续数据接收
+   * @param fn 回调
+   */
+  private static safeCall(fn: () => void): void {
+    try {
+      fn();
+    } catch (e) {
+      console.error('efRcp流式回调执行异常:' + JSON.stringify(e) + ' ' + (e as Error).message);
+    }
+  }
+
+  /**
+   * 构建流式请求对象
+   * @param param 流式请求入参
+   * @param accept 默认的accept请求头
+   * @param securityCfg 本次请求的证书配置
+   * @param handler 数据回调
+   * @returns 请求对象
+   */
+  private buildStreamRequest(param: efRcpConfig.streamParams, accept: string,
+    securityCfg: efRcpConfig.securityCfg | undefined, handler: rcp.HttpEventsHandler): rcp.Request {
+    //1.请求方式:没指定时有参数用POST,没参数用GET
+    const hasQuery = param.query !== undefined && param.query !== null;
+    const method: string = param.method ?? (hasQuery ? 'POST' : 'GET');
+    //2.请求地址,GET请求的query拼到URL上
+    let url = EfRcpClientApi.resolveUrl(param);
+    if (method === 'GET' && hasQuery && param.isParams !== true) {
+      url = EfRcpClientApi.appendParams(url, EfRcpClientApi.stripNull(param.query as Record<string, Object>));
+    }
+    const request = this.buildRequest(param, method, url, 'application/json', param.withToken !== false);
+    EfRcpClientApi.rawUrls.delete(request.id);
+    //3.请求体
+    if (method !== 'GET' && param.isParams !== true) {
+      EfRcpClientApi.setJsonContent(request, param.query);
+    }
+    //4.默认accept
+    const headers: rcp.RequestHeaders = request.headers ?? {};
+    if (!Object.keys(headers).some((key) => key.toLowerCase() === 'accept')) {
+      headers['accept'] = accept;
+    }
+    request.headers = headers;
+    //5.超时:连接超时沿用全局,总时长默认10分钟,空闲超时默认60秒
+    const globalTimeout = this.rcp.builder().configuration?.requestConfiguration?.transfer?.timeout;
+    const timeout: rcp.Timeout = {
+      connectMs: param.timeout?.connectMs ?? globalTimeout?.connectMs ?? 5000,
+      transferMs: param.timeout?.transferMs ?? 600000,
+      inactivityMs: param.idleTimeout ?? 60000
+    };
+    const cfg = EfRcpClientApi.ensureConfiguration(request);
+    cfg.transfer = { autoRedirect: true, timeout: timeout };
+    //6.证书
+    if (securityCfg) {
+      cfg.security = EfRcpClientApi.buildSecurity(securityCfg);
+    }
+    //7.分段接收响应体
+    cfg.tracing = { httpEventsHandler: handler };
+    return request;
+  }
+
+  /**
+   * 流式请求核心:边收边回调,非 2xx 收完后统一走 onError
+   * @param param 流式请求入参
+   * @param accept 默认的accept请求头
+   * @param handler 处理器
+   * @param securityCfg 本次请求的证书配置
+   * @returns 取消函数
+   */
+  private openStream(param: efRcpConfig.streamParams, accept: string, handler: StreamHandler,
+    securityCfg?: efRcpConfig.securityCfg): EfRcpCancel {
+    //状态码,0表示还不知道(API18/19 没有 onStatusCodeReceive)
+    let statusCode = 0;
+    //响应头
+    let respHeaders: rcp.ResponseHeaders = {};
+    //0:还没决定 1:边收边回调 2:先缓存(非2xx或还不确定)
+    let mode = 0;
+    //缓存的数据
+    let cached: ArrayBuffer[] = [];
+    let opened = false;
+    let closed = false;
+    let canceled = false;
+    //连接成功
+    const open = (): void => {
+      if (!opened) {
+        opened = true;
+        if (handler.onOpen) {
+          const onOpen = handler.onOpen;
+          EfRcpClientApi.safeCall(() => onOpen(statusCode, respHeaders));
+        }
+      }
+    };
+    //结束,只回调一次
+    const close = (): void => {
+      if (!closed) {
+        closed = true;
+        cached = [];
+        if (handler.onClose) {
+          const onClose = handler.onClose;
+          EfRcpClientApi.safeCall(() => onClose());
+        }
+      }
+    };
+    //出错
+    const fail = (err: EfRcpError): void => {
+      if (!closed && handler.onError) {
+        const onError = handler.onError;
+        EfRcpClientApi.safeCall(() => onError(err));
+      }
+      close();
+    };
+    //1.回调处理器
+    const eventsHandler: rcp.HttpEventsHandler = {
+      onStatusCodeReceive: (code: number) => {
+        statusCode = code;
+      },
+      onHeaderReceive: (headers: rcp.ResponseHeaders) => {
+        respHeaders = headers;
+      },
+      onDataReceive: (incomingData: ArrayBuffer) => {
+        if (closed || canceled) {
+          return incomingData.byteLength;
+        }
+        //第一次收到数据时决定是边收边回调还是先缓存
+        if (mode === 0) {
+          if (statusCode > 0) {
+            mode = RcpResponseUtil.isSuccess(statusCode) ? 1 : 2;
+          } else {
+            const contentType = RcpResponseUtil.getHeader(respHeaders, 'content-type').toLowerCase();
+            mode = handler.isStreamType(contentType) ? 1 : 2;
+          }
+          if (mode === 1) {
+            open();
+          }
+        }
+        if (mode === 1) {
+          handler.onChunk(incomingData);
+        } else {
+          cached.push(incomingData);
+        }
+        return incomingData.byteLength;
+      }
+    };
+    //2.构建请求
+    let session: rcp.Session;
+    let request: rcp.Request;
+    try {
+      session = this.rcp.builder();
+      request = this.buildStreamRequest(param, accept, securityCfg, eventsHandler);
+    } catch (e) {
+      const err = EfRcpClientApi.toEfRcpError(e as Object);
+      Promise.resolve().then((): void => fail(err));
+      return (): void => {
+      };
+    }
+    //3.发送请求
+    session.fetch(request).then((response: rcp.Response) => {
+      if (closed || canceled) {
+        close();
+        return;
+      }
+      statusCode = response.statusCode;
+      if (response.headers) {
+        respHeaders = response.headers;
+      }
+      if (RcpResponseUtil.isSuccess(statusCode)) {
+        //2xx:还没回调过的数据补发
+        if (mode !== 1) {
+          mode = 1;
+          open();
+          cached.forEach((chunk) => handler.onChunk(chunk));
+          cached = [];
+        }
+        //没有走分段回调时(兜底)从body取
+        if (response.body && response.body.byteLength > 0) {
+          handler.onChunk(response.body);
+        }
+        handler.onFinish();
+        close();
+      } else {
+        //非2xx:错误码为HTTP状态码,错误信息为服务端返回的内容
+        fail(EfRcpClientApi.buildStreamError(statusCode, request.method, cached, response.body));
+      }
+    }).catch((e: Object) => {
+      if (canceled) {
+        close();
+      } else {
+        fail(EfRcpClientApi.toEfRcpError(e));
+      }
+    }).finally(() => {
+      RcpRequestStore.delete(request.id);
+    });
+    //4.返回取消函数
+    return (): void => {
+      if (closed || canceled) {
+        return;
+      }
+      canceled = true;
+      try {
+        session.cancel(request);
+      } catch (e) {
+        //请求可能已结束
+      }
+      close();
+    };
+  }
+
+  /**
+   * 构建流式请求的HTTP错误
+   * @param statusCode HTTP状态码
+   * @param method 请求方式
+   * @param cached 缓存的响应数据
+   * @param body 响应体
+   * @returns 错误对象
+   */
+  private static buildStreamError(statusCode: number, method: string, cached: ArrayBuffer[],
+    body?: ArrayBuffer): EfRcpError {
+    //1.拼接响应内容
+    let text = '';
+    try {
+      const decoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
+      cached.forEach((chunk) => {
+        text += decoder.decodeToString(new Uint8Array(chunk), { stream: true });
+      });
+      if (body && body.byteLength > 0) {
+        text += decoder.decodeToString(new Uint8Array(body), { stream: true });
+      }
+      text += decoder.decodeToString(new Uint8Array(0), { stream: false });
+    } catch (e) {
+      text = '';
+    }
+    //2.有内容返回内容,没有返回默认提示
+    const message = text.trim() ? text.trim() : `efRcp【${method}】流式请求失败,HTTP状态码:${statusCode}`;
+    return new EfRcpError(statusCode, method + '流式请求异常提醒', message);
   }
 
   /**
