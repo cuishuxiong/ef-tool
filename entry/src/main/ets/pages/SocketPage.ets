@@ -114,6 +114,10 @@ export struct SocketPage {
     ws.onLog((content: string) => {
       this.addLog(content, '#333333');
       this.queueSize = ws.queueSize();
+      //离线队列补发完,把排队中的消息标记为已补发
+      if (this.queueSize === 0) {
+        this.markFlushed();
+      }
     });
     //7.连接,失败也会自动重连,这里只是把首次结果打到日志里
     let res = await ws.connect();
@@ -201,6 +205,23 @@ export struct SocketPage {
     setTimeout(() => {
       this.chatScroller.scrollEdge(Edge.Bottom);
     }, 50);
+  }
+
+  private markFlushed(): void {
+    if (!this.chats.some((item: ChatLine) => item.tag === '离线排队中')) {
+      return;
+    }
+    this.chats = this.chats.map((item: ChatLine): ChatLine => {
+      if (item.tag !== '离线排队中') {
+        return item;
+      }
+      let line = new ChatLine();
+      line.id = item.id;
+      line.mine = item.mine;
+      line.text = item.text;
+      line.tag = '已补发';
+      return line;
+    });
   }
 
   private addLog(text: string, color: string): void {
@@ -345,7 +366,7 @@ export struct SocketPage {
                 .width('100%')
                 .alignItems(item.mine ? HorizontalAlign.End : HorizontalAlign.Start)
               }
-            }, (item: ChatLine) => item.id.toString())
+            }, (item: ChatLine) => `${item.id}_${item.tag}`)
           }
           .layoutWeight(1)
           .width('100%')
