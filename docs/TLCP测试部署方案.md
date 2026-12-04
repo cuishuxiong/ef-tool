@@ -1,6 +1,6 @@
 # TLCP(国密 HTTPS)真机测试部署方案
 
-> 状态:**待确认,尚未部署**。目的:验证 `EfTlcp.request`(`@ohos.net.http` 的 `sslType: 'TLCP'`)在平板 QXS-W00(API 26)上真实可用。
+> 状态:**已部署、真机验证通过、已清理**(2026-12-04 06:10~06:26 UTC)。目的:验证 `EfTlcp.request`(`@ohos.net.http` 的 `sslType: 'TLCP'`)在平板 QXS-W00(API 26)上真实可用。
 > 依据:3.1 方案第六节第 4 条“TLCP 必须真机验证”。
 > 只读检查时间:2026-12-04(`ssh nameo-home`,只执行了查看命令,未创建/拉取/写入任何东西)。
 
@@ -155,3 +155,28 @@ rm -rf ~/eftool-tlcp
 
 1. 同意在 192.168.1.66 按上面方案部署(构建 1 个镜像、起 2 个容器、占用 24443/24444)。
 2. 测试完是否保留(默认清理)。
+
+## 八、执行结果(2026-12-04)
+
+| 时间(UTC) | 节点 |
+|---|---|
+| 06:10 | 部署开始:复查 24440~24449 空闲、`~/eftool-tlcp` 不存在 |
+| 06:20 | 镜像 `eftool-tlcp:1.0` 构建完成(73.8MB),证书生成并 `verify` 通过 |
+| 06:21 | 两个容器启动;服务器 `s_client` 自测:24443/24444 均 200,24443 不带客户端证书被拒(alert 40) |
+| 06:26 | 清理完成:2 个容器、1 个镜像、`~/eftool-tlcp` 均已删除,端口已释放,`alpine:3.20` 保留 |
+
+**平板 QXS-W00(API 26)tlcp回归 5/5 通过**(DevVerify “tlcp回归”):
+
+- 24443 双向认证 GET → 200 + JSON
+- 24444 单向认证 GET → 200 + JSON
+- 错误 CA → 失败,2300999 + 中文提示
+- 不带客户端证书访问 24443(直接调系统 http)→ 失败(2300999)
+- `EfTlcp` 缺客户端证书 → 参数校验 13011
+
+**和方案的偏差 / 踩坑**:
+
+1. 容器内 `wget` GitHub 源码卡住 6 分钟:按风险预案改为本机下载 `Tongsuo-8.4.0.tar.gz` 后 `scp`,Dockerfile 用 `COPY`。
+2. `s_server -WWW` 回的响应没有 `Content-Length`,且关闭连接时没有 close_notify,鸿蒙(curl + OpenSSL3)报 2300056“Failed to receive data from the peer”(此时握手其实已成功)。改用 `-HTTP`,`hello.json` 写成带 `Content-Length` 和 `Connection: close` 的完整 HTTP 响应后正常。
+3. 证书校验失败在鸿蒙上返回的是 **2300999 Internal error**,不是 2300060;`EfTlcp` 已补 2300999、2300056 的中文提示。
+4. 客户端私钥用 `ecparam -genkey -noout` 生成的 SEC1 PEM(`BEGIN EC PRIVATE KEY`)可直接使用;证书扩展只用 BasicConstraints/KeyUsage/SKI/AKI/SAN,鸿蒙正常接受。
+5. docker build 产生的构建缓存留在 dockerd 中(不影响其他服务);如需清理可执行 `docker builder prune --filter until=1h`(会作用于全局缓存,未执行)。

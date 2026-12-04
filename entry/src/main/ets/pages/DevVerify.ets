@@ -16,6 +16,7 @@ import { SocketRegression } from '../common/SocketRegression';
 import { AiRegression } from '../common/AiRegression';
 import { EfAi, EfAiTask, EfStreamText } from '@yunkss/ef_ai';
 import { SecureRegression } from '../common/SecureRegression';
+import { TlcpRegression } from '../common/TlcpRegression';
 
 @Entry
 @Component
@@ -169,6 +170,15 @@ struct DevVerify {
           this.result = 'ai回归执行中...';
           try {
             this.result = await AiRegression.run(AppConfig.AI_MOCK_URL);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button('tlcp回归').id('tlcpRegression').onClick(async () => {
+          this.result = 'tlcp回归执行中...';
+          try {
+            this.result = await TlcpRegression.run();
           } catch (e) {
             let err = e as Error;
             this.result = `异常: ${err.message}\n${err.stack}`;

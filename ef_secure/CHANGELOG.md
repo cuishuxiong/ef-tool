@@ -4,7 +4,7 @@
 
 ### 🐣新特性(API18)
 
-* 首个版本,最低兼容API18(5.1.0),使用API26编译,依赖ef_core/ef_crypto/ef_rcp 2.0.0
+* 首个版本,最低兼容API18(5.1.0),使用API26编译,依赖ef_core 2.0.0、ef_crypto 2.0.0、ef_rcp 2.1.0
 * 新增EfSecure.interceptor国密应用层加密通道:SM2握手下发会话密钥,请求/响应体SM4加密(默认GCM,可选CBC),timestamp+nonce+HMAC-SM3签名,服务端防篡改防重放
 * 作为ef_rcp自定义拦截器一行接入,业务代码不用改;支持excludes排除路径,会话到期或服务端会话失效自动重新握手,并发请求只握手一次
 * 服务端时间自动校正,签名时间戳不受设备时间不准影响

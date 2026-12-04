@@ -25,7 +25,7 @@
   "dependencies": {
     "@yunkss/ef_core": "2.0.0",
     "@yunkss/ef_crypto": "2.0.0",
-    "@yunkss/ef_rcp": "2.0.0"
+    "@yunkss/ef_rcp": "2.1.0"
   },
   "devDependencies": {},
   "dynamicDependencies": {}
