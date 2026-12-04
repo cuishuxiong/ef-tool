@@ -48,20 +48,22 @@ class ManInTheMiddle implements rcp.Interceptor {
   async intercept(context: rcp.RequestContext, next: rcp.RequestHandler): Promise<rcp.Response> {
     const request = context.request;
     if (request.headers && request.headers[SecureConst.H_SIGN]) {
-      //1.抓包:记下完整的加密报文
+      const body = typeof request.content === 'string' ? request.content as string : '';
+      //1.篡改:把密文改掉一个字符(被篡改的请求不作为重放素材,它本身就会被服务端拒绝)
+      if (this.tamper && body.length > 10) {
+        this.tamper = false;
+        const ch = body.charAt(10) === 'A' ? 'B' : 'A';
+        request.content = body.substring(0, 10) + ch + body.substring(11);
+        return next.handle(context);
+      }
+      //2.抓包:记下完整的加密报文,用于重放演示
       this.lastUrl = request.url.href;
       this.lastMethod = request.method;
       this.lastHeaders = {};
       Object.entries(request.headers).forEach((row) => {
         this.lastHeaders[row[0]] = row[1];
       });
-      this.lastBody = typeof request.content === 'string' ? request.content as string : '';
-      //2.篡改:把密文改掉一个字符
-      if (this.tamper && this.lastBody.length > 10) {
-        this.tamper = false;
-        const ch = this.lastBody.charAt(10) === 'A' ? 'B' : 'A';
-        request.content = this.lastBody.substring(0, 10) + ch + this.lastBody.substring(11);
-      }
+      this.lastBody = body;
     }
     return next.handle(context);
   }
@@ -240,8 +242,13 @@ export struct SecurePage {
         this.mitm.lastBody ? this.mitm.lastBody : undefined);
       const response = await session.fetch(request);
       const error = response.headers[SecureConst.H_ERROR] as string;
-      const result = JSON.parse(response.toString() ?? '{}') as ApiResult;
-      this.log(error ? `⛔ 服务端拒绝 HTTP ${response.statusCode} ${error}:${result.msg}` : `结果:HTTP ${response.statusCode}`);
+      if (error) {
+        //服务端拒绝时返回明文JSON:{"code":403,"error":"EF_REPLAY","msg":"中文原因"}
+        const result = JSON.parse(response.toString() ?? '{}') as ApiResult;
+        this.log(`⛔ 服务端拒绝 HTTP ${response.statusCode} ${error}:${result.msg}`);
+      } else {
+        this.log(`结果:HTTP ${response.statusCode},服务端接受了该报文(它之前没有被服务端处理过)`);
+      }
     } catch (e) {
       this.log(`发送失败:${(e as BusinessError).message}`);
     } finally {
