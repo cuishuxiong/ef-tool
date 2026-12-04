@@ -235,13 +235,18 @@ export class EfSecureInterceptor implements rcp.Interceptor {
       if (EfSecureInterceptor.header(response.headers, SecureConst.H_ERROR) === SecureConst.ERR_SESSION_INVALID &&
         !this.retryIds.has(request.id)) {
         this.log(`服务端会话已失效,重新握手后重试:${path}`);
+        this.trace('retry', '服务端提示会话失效,自动重新握手并重试一次', path + request.url.search, {
+          'status': String(response.statusCode),
+          'error': SecureConst.ERR_SESSION_INVALID,
+          'msg': EfSecureInterceptor.rejectMessage(response.toString() ?? '')
+        });
         if (this.session === session) {
           this.session = undefined;
         }
         return await this.retry(context, originalHeaders, originalContent);
       }
       //8.验签并解密响应
-      return this.open(response, session, nonce);
+      return this.open(response, session, nonce, path + request.url.search);
     } catch (e) {
       return Promise.reject(EfSecureInterceptor.toError(e as Object));
     } finally {
@@ -352,6 +357,14 @@ export class EfSecureInterceptor implements rcp.Interceptor {
     this.session = session;
     this.handshakeCount++;
     this.log(`握手成功 sessionId=${session.sessionId} mode=${this.mode} ttl=${ttl}ms timeOffset=${this.timeOffset}ms`);
+    this.trace('handshake', 'SM2握手成功,已建立会话', this.handshakePath, {
+      'key': encrypted,
+      'nonce': nonce,
+      'sessionId': session.sessionId,
+      'expiresIn': String(expiresIn),
+      'serverTime': String(serverTime),
+      'mode': this.mode
+    });
     return session;
   }
 
@@ -398,6 +411,16 @@ export class EfSecureInterceptor implements rcp.Interceptor {
     headers[SecureConst.H_SIGN] = sign;
     request.headers = headers;
     this.log(`加密请求 ${method} ${pathAndQuery} 签名串=${signStr.replace(/\n/g, '\\n').slice(0, 200)}`);
+    this.trace('request', '请求已加密签名并发出', pathAndQuery, {
+      'method': method,
+      'plain': this.options.onTrace ? SecureCipher.fromUtf8(plain.bytes) : '',
+      'body': cipherText,
+      'sessionId': session.sessionId,
+      'timestamp': timestamp,
+      'nonce': nonce,
+      'sign': sign,
+      'signStr': signStr
+    });
     return nonce;
   }
 
@@ -406,14 +429,20 @@ export class EfSecureInterceptor implements rcp.Interceptor {
    * @param response 服务端响应
    * @param session 会话
    * @param requestNonce 请求的nonce,响应签名会带上它,防止响应被替换
+   * @param pathAndQuery 请求路径和查询参数(调试回调用)
    * @returns 解密后的响应
    */
-  private open(response: rcp.Response, session: SecureSession, requestNonce: string): rcp.Response {
+  private open(response: rcp.Response, session: SecureSession, requestNonce: string, pathAndQuery: string): rcp.Response {
     const headers = response.headers;
     const text = response.toString() ?? '';
     //1.服务端拒绝(签名错误/重放/超时等):返回中文错误
     const errType = EfSecureInterceptor.header(headers, SecureConst.H_ERROR);
     if (errType) {
+      this.trace('reject', '服务端拒绝了请求', pathAndQuery, {
+        'status': String(response.statusCode),
+        'error': errType,
+        'msg': EfSecureInterceptor.rejectMessage(text)
+      });
       throw new EfRcpError(response.statusCode, `ef_secure服务端拒绝(${errType})`,
         EfSecureInterceptor.rejectMessage(text));
     }
@@ -458,6 +487,14 @@ export class EfSecureInterceptor implements rcp.Interceptor {
       }
     });
     plainHeaders['content-type'] = originType ? originType : 'application/json';
+    this.trace('response', '响应验签通过并已解密', pathAndQuery, {
+      'status': String(response.statusCode),
+      'body': cipherText,
+      'timestamp': timestamp,
+      'nonce': nonce,
+      'sign': sign,
+      'plain': plainText
+    });
     return new SecureResponse(response, plainHeaders, body, plainText);
   }
 
@@ -486,6 +523,21 @@ export class EfSecureInterceptor implements rcp.Interceptor {
     }
     const path = this.handshakeUrl.startsWith('/') ? this.handshakeUrl : '/' + this.handshakeUrl;
     return current.origin + path;
+  }
+
+  /**
+   * 调试回调,未设置onTrace时不做任何事;回调内的异常不影响请求
+   */
+  private trace(stage: efSecureConfig.traceStage, title: string, pathAndQuery: string,
+    fields: Record<string, string>): void {
+    if (!this.options.onTrace) {
+      return;
+    }
+    try {
+      this.options.onTrace({ stage: stage, title: title, url: pathAndQuery, fields: fields });
+    } catch (e) {
+      this.log(`onTrace回调异常:${(e as Error).message}`);
+    }
   }
 
   /**

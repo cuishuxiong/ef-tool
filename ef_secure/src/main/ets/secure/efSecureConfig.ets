@@ -67,6 +67,44 @@ export namespace efSecureConfig {
      * 是否打印调试日志(会话ID、签名串等,不会打印密钥),默认false
      */
     debug?: boolean;
+    /**
+     * 调试回调,默认不设置(关闭)。每一步(握手、加密请求、解密响应、服务端拒绝、重新握手)回调一次,
+     * 可以拿到实际发出的密文报文、签名等,用于演示页面或联调排查。
+     * 注意:回调里包含业务明文,生产环境不要设置或不要把内容上报
+     */
+    onTrace?: (trace: secureTrace) => void;
+  }
+
+  /**
+   * 调试回调的阶段:
+   *  handshake 握手成功 / request 加密请求已发出 / response 响应已验签解密 / reject 服务端拒绝 / retry 会话失效自动重新握手重试
+   */
+  export type traceStage = 'handshake' | 'request' | 'response' | 'reject' | 'retry';
+
+  /**
+   * 调试回调内容(不包含会话密钥)
+   */
+  export interface secureTrace {
+    /**
+     * 阶段
+     */
+    stage: traceStage;
+    /**
+     * 中文说明
+     */
+    title: string;
+    /**
+     * 请求地址(路径+查询参数)
+     */
+    url: string;
+    /**
+     * 明细,不同阶段的字段:
+     *  handshake: key(SM2加密后的会话密钥)、nonce、sessionId、expiresIn、serverTime、mode
+     *  request: method、plain(业务明文)、body(实际发出的密文)、sessionId、timestamp、nonce、sign、signStr(签名串)
+     *  response: status、body(服务端返回的密文)、timestamp、nonce、sign、plain(解密后的明文)
+     *  reject/retry: status、error(错误类型)、msg(服务端中文原因)
+     */
+    fields: Record<string, string>;
   }
 
   /**

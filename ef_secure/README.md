@@ -119,6 +119,7 @@ if (res.error) {
 | excludes     | 否  | `[]`                | 不加密的路径前缀,如`['/public/', '/login']`;握手地址自动排除                                |
 | strict       | 否  | `true`              | 严格模式:2xx响应必须是加密且签名正确的,防止响应被降级为明文                                         |
 | debug        | 否  | `false`             | 打印调试日志(hilog tag `ef_secure`,不打印密钥)                                       |
+| onTrace      | 否  | 不设置(关闭)            | 调试回调,每一步(握手/加密请求/解密响应/服务端拒绝/重新握手)回调一次,能拿到实际发出的密文报文和签名;**含业务明文,生产环境不要设置** |
 
 ```
 import { efRcp } from '@yunkss/ef_rcp';
@@ -142,6 +143,33 @@ secure.reset();
 ```
 
 > 多个服务端用不同公钥:用`EfRcp.newInstance()`为每个服务端创建独立实例,各自添加拦截器
+
+### 4.1 调试回调 onTrace(演示/联调用,默认关闭)
+
+想看"实际发出去的是什么",设置`onTrace`即可。demo应用的`entry/src/main/ets/pages/SecurePage.ets`就是用它把握手、密文报文、服务端拒绝原因显示到页面上的。
+
+```
+import { EfSecure, efSecureConfig } from '@yunkss/ef_secure';
+
+const secure = EfSecure.interceptor({
+  serverPubKey: '04xxxxxxxx...',
+  onTrace: (trace: efSecureConfig.secureTrace) => {
+    //trace.stage: handshake / request / response / reject / retry
+    //trace.fields: 不同阶段字段不同,如 request 阶段有 body(密文)、timestamp、nonce、sign、signStr
+    console.info(`${trace.stage} ${trace.title} ${trace.url} ${JSON.stringify(trace.fields)}`);
+  }
+});
+```
+
+| stage     | 时机            | fields                                                          |
+|-----------|---------------|-----------------------------------------------------------------|
+| handshake | SM2握手成功       | key(SM2加密后的会话密钥)、nonce、sessionId、expiresIn、serverTime、mode     |
+| request   | 请求已加密签名并发出    | method、plain(业务明文)、body(密文)、sessionId、timestamp、nonce、sign、signStr |
+| response  | 响应验签通过并解密     | status、body(返回的密文)、timestamp、nonce、sign、plain(解密后的明文)          |
+| reject    | 服务端拒绝(篡改/重放等) | status、error(如EF_BAD_SIGN/EF_REPLAY)、msg(中文原因)                    |
+| retry     | 服务端会话失效,自动重握手 | status、error(EF_SESSION_INVALID)、msg                            |
+
+> 回调不包含会话密钥;回调里抛出的异常会被忽略,不影响请求
 
 ### 5.支持的请求类型
 

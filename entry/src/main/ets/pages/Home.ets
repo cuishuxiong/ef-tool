@@ -2,6 +2,7 @@ import { Crypto } from './Crypto';
 import { Index } from './Index';
 import { KvPage } from './KvPage';
 import { RcpPage } from './RcpPage';
+import { SecurePage } from './SecurePage';
 import { Welcome } from './Welcome';
 
 interface DemoEntry {
@@ -29,6 +30,7 @@ struct Home {
     { title: 'efAxios', desc: 'axios 请求、动态公共头、拦截器', icon: $r('app.media.notice'), page: 'WelcomePage' },
     { title: 'efCrypto', desc: 'AES/SM2/SM4/RSA 等加解密', icon: $r('app.media.dian'), page: 'CryptoPage' },
     { title: 'other', desc: 'KV 存储等其它工具', icon: $r('app.media.tips'), page: 'KvPage' },
+    { title: 'efSecure 国密安全通信', desc: 'SM2握手、SM4加密、防篡改防重放、TLCP', icon: $r('app.media.ok'), page: 'SecurePage' },
   ];
   private toolBar: ToolbarItem[] = this.demos.map((item: DemoEntry): ToolbarItem => {
     return {
@@ -61,6 +63,8 @@ struct Home {
       Welcome()
     } else if (name === "IndexPage") {
       Index()
+    } else if (name === "SecurePage") {
+      SecurePage()
     }
   }
 
