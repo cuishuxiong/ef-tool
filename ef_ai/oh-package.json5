@@ -4,17 +4,26 @@
   "keywords": [
     "eftool",
     "AI",
-    "AI抠图",
-    "意图框架",
-    "卡证识别",
-    "文档扫描",
-    "AI字幕"
+    "大模型",
+    "DeepSeek",
+    "OpenAI",
+    "ChatGPT",
+    "SSE",
+    "流式输出",
+    "打字机效果",
+    "多轮对话"
   ],
-  "author": "csx",
-  "description": "eftool的AI相关封装包,封装了常用的卡证识别组件,意图框架，AI抠图等,提供一系列快捷操作方法.",
+  "author": {
+    "name": "csx",
+    "url": "https://gitee.com/yunkss"
+  },
+  "description": "eftool的大模型对话封装包,兼容OpenAI Chat Completions协议(DeepSeek、通义千问、Kimi、智谱、Ollama等),提供一次性对话、可取消的流式对话、思考内容回调、多轮会话、函数调用以及流式文本组件,一行代码接入大模型.",
   "main": "Index.ets",
   "repository": "https://gitee.com/yunkss/ef-tool.git",
   "license": "Apache-2.0",
   "homepage": "https://gitee.com/yunkss",
-  "dependencies": {}
+  "dependencies": {
+    "@yunkss/ef_rcp": "2.1.0",
+    "@yunkss/ef_core": "2.0.0"
+  }
 }

@@ -1,12 +1,12 @@
 # <center>ef_rcp</center>
 
-# <center>V2.0.0(API18)</center>
+# <center>V2.1.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
 ## 📚简介
 
-`ef_rcp`是`eftool`的rcp网络请求相关包.提供了rcp的上传,下载,post,get,cancel,delete,put等操作
+`ef_rcp`是`eftool`的rcp网络请求相关包.提供了rcp的上传,下载,post,get,cancel,delete,put等操作,2.1.0起支持SSE流式请求(大模型打字机效果、服务端推送)
 
 > 你可以引入使用，也可以**拷贝**和修改使用，如需分享扩展
 > ### **希望可以注明原出处即可**
@@ -25,6 +25,8 @@
 | EfRcpClientApi | efRcpClientApi的类,可绑定指定EfRcp实例(2.0.0+)    |
 | EfRcpError     | efRcp的统一异常处理对象,内置toString方法          |
 | EfRcpResponse  | efRcp的统一响应对象,成功请求的数据为data异常的结果为error |
+| EfSseMessage   | SSE的一条消息,含event/data/id/retry,msg.json()直接解析(2.1.0+) |
+| EfSseParser    | 按SSE规范解析文本流的解析器,一般无需直接使用(2.1.0+) |
 
 ## 📦安装
 
@@ -353,6 +355,51 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
     onStart?: (totalSize: number, headers: rcp.ResponseHeaders) => void;
 ```
 
+* streamParams 流式请求(sse/stream)入参对象 - 继承所有requestBaseParams参数(2.1.0+)
+
+> 沿用全局baseURL、公共头、token、日志、拦截器;流式请求不显示Loading
+> 超时默认值:连接超时沿用全局设置,总时长(timeout.transferMs)默认10分钟,空闲超时(idleTimeout)默认60秒
+
+```
+    /**
+     * 请求方式,不传时:有 query 用 POST(JSON请求体),没有 query 用 GET
+     */
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    /**
+     * 空闲超时(毫秒),超过这么久没有收到任何数据(包括心跳)就判定为超时,默认 60000
+     */
+    idleTimeout?: number;
+    /**
+     * 是否携带全局 token,默认 true;调用第三方服务(如大模型接口)时可传 false,避免泄露自己服务的 token
+     */
+    withToken?: boolean;
+```
+
+* sseEvent SSE请求的回调,只有onMessage必填(2.1.0+)
+
+```
+    //连接成功(收到2xx响应头),API18/19上系统拿不到状态码时statusCode为0
+    onOpen?: (statusCode: number, headers: rcp.ResponseHeaders) => void;
+    //收到一条消息,[DONE]结束标记和:开头的心跳不会回调;msg.data为内容,msg.json()可直接解析JSON
+    onMessage: (msg: EfSseMessage) => void;
+    //出错:非2xx时err.code为HTTP状态码,err.message为服务端返回的内容;超时、断网、中途断开时为系统错误码;主动取消不会回调
+    onError?: (err: EfRcpError) => void;
+    //结束:正常结束、出错、取消都会回调且只回调一次,适合在这里关闭"生成中"状态
+    onClose?: () => void;
+```
+
+* streamEvent 原始流式请求的回调,用于不是SSE格式的流式接口(如NDJSON、纯文本流)(2.1.0+)
+
+```
+    onOpen?: (statusCode: number, headers: rcp.ResponseHeaders) => void;
+    //收到一段原始字节
+    onData?: (chunk: ArrayBuffer) => void;
+    //收到一段文本(按UTF-8解码,汉字被拆在两个分块中间也不会乱码)
+    onText?: (text: string) => void;
+    onError?: (err: EfRcpError) => void;
+    onClose?: () => void;
+```
+
 * isConvertError 请求失败时error.message是否返回响应原文(2.0.0有改动)
 
 ```
@@ -610,6 +657,100 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 > 2.0.0起downloadFile/downloadStream去除泛型和cls参数,data为文件保存路径(不兼容1.x);
 > 下载会携带token、公共header、证书配置和Loading,保存的文件已存在时会先删除再下载;未传filePath时保存到EfContext的filesDir下
+
+* sse SSE流式请求(2.1.0+) - 大模型对话、服务端推送等 text/event-stream 接口
+
+```
+    //参数说明
+    sse(sseParam: efRcpConfig.streamParams, sseEvent: efRcpConfig.sseEvent, securityCfg?: efRcpConfig.securityCfg): EfRcpCancel
+    //sseParam 请求入参,详见efRcpConfig.streamParams,传了query默认用POST+JSON请求体
+    //sseEvent 回调,详见efRcpConfig.sseEvent,onMessage必填
+    //securityCfg 本次请求是否需要更换证书 - 证书对象,详见efRcpConfig.securityCfg
+    //EfRcpCancel 取消函数,调用即取消请求(取消后只回调onClose,不回调onError)
+```
+
+> 按SSE规范解析:data/event/id/retry、多行data(用\n拼接)、\n/\r\n/\r三种换行、:开头的心跳注释、data为[DONE]时结束(之后的内容忽略);
+> 非2xx时收完响应体再回调onError,error.code为HTTP状态码,error.message为服务端返回的内容;
+> 已有的post/get等接口行为不变
+
+* stream 原始流式请求(2.1.0+) - 不是SSE格式的流式接口,边收边回调
+
+```
+    //参数说明
+    stream(streamParam: efRcpConfig.streamParams, streamEvent: efRcpConfig.streamEvent, securityCfg?: efRcpConfig.securityCfg): EfRcpCancel
+    //streamParam 请求入参,详见efRcpConfig.streamParams
+    //streamEvent 回调,详见efRcpConfig.streamEvent,onData为原始字节,onText为解码后的文本
+    //EfRcpCancel 取消函数
+```
+
+* SSE示例(2.1.0+)
+
+```
+  import { efRcp, efRcpClientApi, EfRcpCancel, EfRcpError, EfSseMessage } from '@yunkss/ef_rcp';
+
+  @Entry
+  @Component
+  struct SsePage {
+    @State text: string = '';
+    @State loading: boolean = false;
+    private cancel?: EfRcpCancel;
+
+    aboutToAppear(): void {
+      //一般在EntryAbility中配置一次即可
+      efRcp.setBaseURL('https://example.com').enableLogInterceptor().create();
+    }
+
+    build() {
+      Column({ space: 12 }) {
+        Button(this.loading ? '停止' : '开始').onClick(() => {
+          if (this.loading && this.cancel) {
+            this.cancel();
+            return;
+          }
+          this.text = '';
+          this.loading = true;
+          //传了query默认POST,请求体为JSON
+          const body: Record<string, Object> = { 'question': '你好' };
+          this.cancel = efRcpClientApi.sse({ url: '/api/chat', query: body }, {
+            onMessage: (msg: EfSseMessage) => {
+              this.text += msg.data;
+            },
+            onError: (err: EfRcpError) => {
+              this.text = `出错了:${err.code} ${err.message}`;
+            },
+            onClose: () => {
+              this.loading = false;
+            }
+          });
+        })
+        Text(this.text)
+      }.padding(20)
+    }
+  }
+```
+
+> 对接大模型(DeepSeek、通义千问、Kimi、Ollama等)推荐直接使用[ef_ai](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_ai),一行代码完成流式对话
+
+* 原始流示例(2.1.0+)
+
+```
+  import { efRcpClientApi } from '@yunkss/ef_rcp';
+
+  //NDJSON 每行一个JSON,自己按行切分
+  let buffer = '';
+  const cancel = efRcpClientApi.stream({ url: '/api/ndjson' }, {
+    onText: (text: string) => {
+      buffer += text;
+      let index = buffer.indexOf('\n');
+      while (index >= 0) {
+        console.info('一行:' + buffer.substring(0, index));
+        buffer = buffer.substring(index + 1);
+        index = buffer.indexOf('\n');
+      }
+    },
+    onClose: () => console.info('结束')
+  });
+```
 
 * 初始化参数配置示例
 

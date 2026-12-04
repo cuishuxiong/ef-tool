@@ -12,6 +12,8 @@ import { CryptoRegression } from '../common/CryptoRegression';
 import { JsonRegression } from '../common/JsonRegression';
 import { AxiosRegression } from '../common/AxiosRegression';
 import { P3Regression } from '../common/P3Regression';
+import { AiRegression } from '../common/AiRegression';
+import { EfAi, EfAiTask, EfStreamText } from '@yunkss/ef_ai';
 
 @Entry
 @Component
@@ -22,6 +24,10 @@ struct DevVerify {
   @State showCascade: boolean = false;
   @State city: string = '';
   private clickSeq: number = 0;
+  @State aiText: string = '';
+  @State aiReasoning: string = '';
+  @State aiGenerating: boolean = false;
+  private aiTask?: EfAiTask;
 
   aboutToAppear(): void {
     efRcp.setBaseURL(AppConfig.BASE_URL).enableLogInterceptor().create().builder();
@@ -139,6 +145,38 @@ struct DevVerify {
             this.result = `异常: ${err.message}\n${err.stack}`;
           }
         })
+        Button('ai回归').id('aiRegression').onClick(async () => {
+          this.result = 'ai回归执行中...';
+          try {
+            this.result = await AiRegression.run(AppConfig.AI_MOCK_URL);
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button(this.aiGenerating ? '停止生成' : 'ai流式演示').id('aiDemo').onClick(() => {
+          if (this.aiGenerating) {
+            this.aiTask?.cancel();
+            return;
+          }
+          this.aiText = '';
+          this.aiReasoning = '';
+          this.aiGenerating = true;
+          const ai = EfAi.create({ apiKey: 'sk-mock', baseURL: AppConfig.AI_MOCK_URL + '/v1', model: 'mock-slow' });
+          this.aiTask = ai.chatStream('写一段很长的介绍', {
+            onReasoning: (t: string, full: string) => this.aiReasoning = full,
+            onDelta: (t: string, full: string) => this.aiText = full,
+            onDone: () => this.aiGenerating = false,
+            onError: (err) => {
+              this.aiGenerating = false;
+              this.aiText = err.message;
+            }
+          });
+        })
+        if (this.aiText || this.aiGenerating) {
+          EfStreamText({ text: this.aiText, reasoning: this.aiReasoning, generating: this.aiGenerating })
+            .height(120).id('aiStreamText')
+        }
       }
       .width('100%')
       .padding(20)

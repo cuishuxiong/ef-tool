@@ -17,6 +17,8 @@
 import { rcp } from '@kit.RemoteCommunicationKit';
 import { RcpRequestStore } from './RcpRequestStore';
 import { fileIo } from '@kit.CoreFileKit';
+import { EfSseMessage } from './EfSseParser';
+import { EfRcpError } from './EfRcpError';
 
 /**
  * @Author csx
@@ -361,6 +363,84 @@ export namespace efRcpConfig {
      * @param headers 响应头
      */
     onStart?: (totalSize: number, headers: rcp.ResponseHeaders) => void;
+  }
+
+  /**
+   * 流式请求(sse/stream)入参对象(2.1.0新增)
+   * 和 post/get 用法一致:沿用全局 baseURL、公共头、token、日志、拦截器;流式请求不显示 Loading
+   * 超时默认值:连接超时沿用全局设置,总时长(timeout.transferMs)默认 10 分钟,空闲超时(idleTimeout)默认 60 秒
+   */
+  export class streamParams extends requestBaseParams {
+    /**
+     * 请求方式,不传时:有 query 用 POST(JSON请求体),没有 query 用 GET
+     */
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    /**
+     * 空闲超时(毫秒),超过这么久没有收到任何数据(包括心跳)就判定为超时,默认 60000
+     */
+    idleTimeout?: number;
+    /**
+     * 是否携带全局 token(efRcpConfig.token),默认 true;调用第三方服务(如大模型接口)时可传 false,避免泄露自己服务的 token
+     */
+    withToken?: boolean;
+  }
+
+  /**
+   * SSE 请求的回调(2.1.0新增),只有 onMessage 必填
+   */
+  export interface sseEvent {
+    /**
+     * 连接成功(收到 2xx 响应头)
+     * @param statusCode HTTP状态码(API18/19 上系统拿不到状态码时为 0)
+     * @param headers 响应头
+     */
+    onOpen?: (statusCode: number, headers: rcp.ResponseHeaders) => void;
+    /**
+     * 收到一条消息,[DONE] 结束标记和 : 开头的心跳不会回调
+     * @param msg 消息,msg.data 为内容,msg.json() 可直接解析JSON
+     */
+    onMessage: (msg: EfSseMessage) => void;
+    /**
+     * 出错:非 2xx 时 err.code 为 HTTP 状态码,err.message 为服务端返回的内容;超时、断网、中途断开时为系统错误码
+     * 主动取消不会回调 onError
+     * @param err 错误信息
+     */
+    onError?: (err: EfRcpError) => void;
+    /**
+     * 结束(正常结束、出错、取消都会回调,且只回调一次),适合在这里关闭"生成中"状态
+     */
+    onClose?: () => void;
+  }
+
+  /**
+   * 原始流式请求的回调(2.1.0新增),用于不是 SSE 格式的流式接口(如 NDJSON、纯文本流)
+   */
+  export interface streamEvent {
+    /**
+     * 连接成功(收到 2xx 响应头)
+     * @param statusCode HTTP状态码(API18/19 上系统拿不到状态码时为 0)
+     * @param headers 响应头
+     */
+    onOpen?: (statusCode: number, headers: rcp.ResponseHeaders) => void;
+    /**
+     * 收到一段原始数据
+     * @param chunk 原始字节
+     */
+    onData?: (chunk: ArrayBuffer) => void;
+    /**
+     * 收到一段文本(按 UTF-8 解码,汉字被拆在两个分块中间也不会乱码)
+     * @param text 文本
+     */
+    onText?: (text: string) => void;
+    /**
+     * 出错:非 2xx 时 err.code 为 HTTP 状态码;主动取消不会回调 onError
+     * @param err 错误信息
+     */
+    onError?: (err: EfRcpError) => void;
+    /**
+     * 结束(正常结束、出错、取消都会回调,且只回调一次)
+     */
+    onClose?: () => void;
   }
 
   /**

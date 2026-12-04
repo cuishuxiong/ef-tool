@@ -9,4 +9,8 @@ export class AppConfig {
    * 本地 mock 服务(tools/mock-server/server.mjs --port 18089),用于 issue 复现接口的回归测试
    */
   static readonly MOCK_URL: string = 'http://192.168.1.84:18089';
+  /**
+   * AI 流式 mock 服务(tools/ai-mock/server.mjs --port 18091),用于 ef_rcp sse 和 ef_ai 的回归测试
+   */
+  static readonly AI_MOCK_URL: string = 'http://192.168.1.84:18091';
 }
