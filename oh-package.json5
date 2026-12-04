@@ -16,7 +16,8 @@
     "@yunkss/ef_rcp": "file:./ef_rcp",
     "@yunkss/ef_ui": "file:./ef_ui",
     "@yunkss/ef_audio": "file:./ef_audio",
-    "@yunkss/eftool": "file:./eftool"
+    "@yunkss/eftool": "file:./eftool",
+    "@yunkss/ef_socket": "file:./ef_socket"
   },
   "devDependencies": {
     "@ohos/hypium": "1.0.15",

@@ -12,6 +12,7 @@ import { CryptoRegression } from '../common/CryptoRegression';
 import { JsonRegression } from '../common/JsonRegression';
 import { AxiosRegression } from '../common/AxiosRegression';
 import { P3Regression } from '../common/P3Regression';
+import { SocketRegression } from '../common/SocketRegression';
 
 @Entry
 @Component
@@ -138,6 +139,21 @@ struct DevVerify {
             let err = e as Error;
             this.result = `异常: ${err.message}\n${err.stack}`;
           }
+        })
+        Button('socket回归').id('socketRegression').onClick(async () => {
+          this.result = 'socket回归执行中...';
+          try {
+            this.result = await SocketRegression.run();
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button('socket断网重连开始').id('socketNetStart').onClick(() => {
+          this.result = SocketRegression.startNetTest();
+        })
+        Button('socket断网重连停止').id('socketNetStop').onClick(() => {
+          this.result = SocketRegression.stopNetTest();
         })
       }
       .width('100%')
