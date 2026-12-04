@@ -568,7 +568,7 @@ export class EfSocket {
       this.connectTimer = setTimeout(() => {
         if (gen === this.gen && this.curState !== 'open') {
           this.handleDrop(new EfSocketError(EfSocketError.CONNECT_FAILED, 'efSocket连接超时',
-            `连接超时(${timeout}毫秒),请检查网络和服务端地址,${this.dropTip()}`));
+            `连接超时(${timeout}毫秒),请检查网络和服务端地址,${this.dropTip()}`), 'connect timeout');
         }
       }, timeout);
       //发起连接
@@ -673,11 +673,13 @@ export class EfSocket {
   /**
    * 连接断开(异常、被关闭、超时、心跳超时)的统一处理
    * @param err 断开原因
+   * @param reason 发给服务端的关闭原因,便于服务端日志区分是心跳超时还是正常关闭
    */
-  private handleDrop(err: EfSocketError): void {
+  private handleDrop(err: EfSocketError, reason: string = 'CLOSE_NORMAL'): void {
     this.log(`连接断开:${err.message}`);
     //销毁当前连接,旧连接后续的回调都会被忽略
-    this.disposeSocket();
+    //系统关闭码只能是1000~1015(其他值会被改成1000),所以用reason区分断开原因
+    this.disposeSocket(1000, reason);
     this.emitError(err);
     //首次connect等待中的直接返回失败
     this.resolveWaiters({ error: err });
@@ -898,7 +900,7 @@ export class EfSocket {
         if (gen === this.gen && this.curState === 'open') {
           this.handleDrop(new EfSocketError(EfSocketError.HEARTBEAT_TIMEOUT, 'efSocket心跳超时',
             `心跳超时(${this.hbTimeout}毫秒内服务端没有任何回应),判定连接已断开,${this.dropTip()};` +
-              `如服务端不回复心跳,请让服务端收到'${this.hbMessage}'后回复'${this.hbPong}'`));
+              `如服务端不回复心跳,请让服务端收到'${this.hbMessage}'后回复'${this.hbPong}'`), 'heartbeat timeout');
         }
       }, this.hbTimeout);
     }

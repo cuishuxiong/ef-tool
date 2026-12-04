@@ -17,3 +17,4 @@ tools/mock-server/crypto-result.json
 
 # TLCP真机测试证书和私钥(仅本机测试,不进Git)
 entry/src/main/resources/rawfile/tlcp/
+tools/.logs/
