@@ -11,6 +11,7 @@
     "@yunkss/ef_rcp": "2.1.0",
     "@yunkss/ef_socket": "1.0.0",
     "@yunkss/ef_ai": "1.0.0",
+    "@yunkss/ef_secure": "1.0.0",
     "@ohos/lottie": "^2.0.11"
   },
   "devDependencies": {

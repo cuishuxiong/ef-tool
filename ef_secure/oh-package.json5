@@ -1,0 +1,32 @@
+{
+  "name": "@yunkss/ef_secure",
+  "version": "1.0.0",
+  "keywords": [
+    "eftool",
+    "国密",
+    "SM2",
+    "SM3",
+    "SM4",
+    "加密通道",
+    "防重放",
+    "TLCP",
+    "国密HTTPS",
+    "rcp拦截器"
+  ],
+  "author": {
+    "name": "csx",
+    "url": "https://gitee.com/yunkss"
+  },
+  "description": "eftool的国密安全通信封装包,一行配置给ef_rcp请求加上SM2握手+SM4加密+SM3签名+防重放的应用层加密通道,并封装了国密HTTPS(TLCP)请求,附带Java服务端.",
+  "main": "Index.ets",
+  "repository": "https://gitee.com/yunkss/ef-tool.git",
+  "license": "Apache-2.0",
+  "homepage": "https://gitee.com/yunkss",
+  "dependencies": {
+    "@yunkss/ef_core": "2.0.0",
+    "@yunkss/ef_crypto": "2.0.0",
+    "@yunkss/ef_rcp": "2.0.0"
+  },
+  "devDependencies": {},
+  "dynamicDependencies": {}
+}

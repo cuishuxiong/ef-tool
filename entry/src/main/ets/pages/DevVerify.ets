@@ -15,6 +15,7 @@ import { P3Regression } from '../common/P3Regression';
 import { SocketRegression } from '../common/SocketRegression';
 import { AiRegression } from '../common/AiRegression';
 import { EfAi, EfAiTask, EfStreamText } from '@yunkss/ef_ai';
+import { SecureRegression } from '../common/SecureRegression';
 
 @Entry
 @Component
@@ -150,6 +151,15 @@ struct DevVerify {
           this.result = 'socket回归执行中...';
           try {
             this.result = await SocketRegression.run();
+          } catch (e) {
+            let err = e as Error;
+            this.result = `异常: ${err.message}\n${err.stack}`;
+          }
+        })
+        Button('secure回归').id('secureRegression').onClick(async () => {
+          this.result = 'secure回归执行中...';
+          try {
+            this.result = await SecureRegression.run();
           } catch (e) {
             let err = e as Error;
             this.result = `异常: ${err.message}\n${err.stack}`;

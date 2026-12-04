@@ -18,7 +18,8 @@
     "@yunkss/ef_audio": "file:./ef_audio",
     "@yunkss/eftool": "file:./eftool",
     "@yunkss/ef_socket": "file:./ef_socket",
-    "@yunkss/ef_ai": "file:./ef_ai"
+    "@yunkss/ef_ai": "file:./ef_ai",
+    "@yunkss/ef_secure": "file:./ef_secure"
   },
   "devDependencies": {
     "@ohos/hypium": "1.0.15",

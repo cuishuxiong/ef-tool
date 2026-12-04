@@ -120,5 +120,9 @@
       name: 'ef_socket',
       srcPath: './ef_socket',
     },
+    {
+      name: 'ef_secure',
+      srcPath: './ef_secure',
+    },
   ],
 }
