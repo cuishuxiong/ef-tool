@@ -53,7 +53,7 @@ ohpm install @yunkss/ef_secure
 
 ### 1.服务端:启动Java服务端(或把它接到你自己的项目)
 
-服务端代码在仓库 [tools/ef-secure-java](https://gitee.com/yunkss/ef-tool/tree/master/tools/ef-secure-java)
+服务端代码在仓库 [tools/ef-secure-java](https://gitee.com/yunkss/ef-tool/tree/3.1.x/tools/ef-secure-java)
 
 ```
 cd tools/ef-secure-java
@@ -263,7 +263,7 @@ if (res.error) {
 
 ### 9.协议说明
 
-报文格式、签名串拼接方式见 [ef_secure加密通道协议](https://gitee.com/yunkss/ef-tool/blob/master/docs/ef_secure加密通道协议.md),可据此实现其他语言的服务端。
+报文格式、签名串拼接方式见 [ef_secure加密通道协议](https://gitee.com/yunkss/ef-tool/blob/3.1.x/docs/ef_secure加密通道协议.md),可据此实现其他语言的服务端。
 
 ### 10.安全提示
 
