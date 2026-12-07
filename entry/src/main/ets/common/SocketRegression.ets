@@ -4,6 +4,7 @@
  */
 import { EfSocket, EfSocketError, EfSocketMessage, EfSocketState } from '@yunkss/ef_socket';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { AppConfig } from './AppConfig';
 
 interface ChatMsg {
   type: string;
@@ -27,7 +28,7 @@ export class SocketRegression {
   /**
    * ws mock 地址(tools/ws-mock/server.mjs)
    */
-  static readonly WS_URL: string = 'ws://192.168.1.84:18092';
+  static readonly WS_URL: string = AppConfig.WS_HOST;
   private static lines: string[] = [];
   private static failed: number = 0;
 
@@ -276,7 +277,7 @@ export class SocketRegression {
 
     // 15. 离线队列上限 + 重连次数用尽
     const dead = EfSocket.create({
-      name: 'dead', url: 'ws://192.168.1.84:18099/none', connectTimeout: 2000,
+      name: 'dead', url: `ws://${AppConfig.LAN_HOST}:18099/none`, connectTimeout: 2000,
       reconnect: { maxRetries: 2, delay: 200 }, queue: { max: 2 }
     });
     const deadErr: EfSocketError[] = [];
@@ -298,7 +299,7 @@ export class SocketRegression {
     dead.close();
 
     // 16. url格式错误
-    const wrong = EfSocket.create({ name: 'wrong', url: 'http://192.168.1.84:18092/echo' });
+    const wrong = EfSocket.create({ name: 'wrong', url: `http://${AppConfig.LAN_HOST}:18092/echo` });
     const r5 = await wrong.connect();
     SocketRegression.check('url格式错误', r5.error?.code === EfSocketError.INVALID_PARAM, JSON.stringify(r5));
     hilog.info(0x0000, 'EFVERIFY', 'socket url错误提示: %{public}s', r5.error?.message ?? '');

@@ -10,11 +10,12 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 import { EfRcp, EfRcpClientApi, EfRcpResponse } from '@yunkss/ef_rcp';
 import { EfSecure, EfSecureInterceptor, EfTlcp, SecureCipher } from '@yunkss/ef_secure';
 import { SM2Sync, SM3Sync, SM4Sync } from '@yunkss/eftool';
+import { AppConfig } from './AppConfig';
 
 /**
  * Java服务端地址(电脑局域网IP)
  */
-const SECURE_URL: string = 'http://192.168.1.84:18093';
+const SECURE_URL: string = AppConfig.SECURE_URL;
 
 /**
  * 对照表向量,与 tools/ef-secure-java SecureCryptoTest 完全一致
@@ -303,7 +304,7 @@ export class SecureRegression {
    */
   private static async tlcp(): Promise<void> {
     const res = await EfTlcp.request<Object>({
-      url: 'https://192.168.1.66:24443/', caPath: '', clientCert: { certPath: '', keyPath: '' },
+      url: `${AppConfig.TLCP_HOST}:24443/`, caPath: '', clientCert: { certPath: '', keyPath: '' },
       clientEncCert: { certPath: '', keyPath: '' }
     });
     const expectCode = deviceInfo.sdkApiVersion >= 20 ? 13011 : 13010;

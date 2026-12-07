@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.1.1] 2026-12
+
+### 🐞功能优化
+
+* create()之后再添加拦截器(enableLogInterceptor、addCodeEvent、addBusinessCodeEvent、addSysCodeEvent、addCryptoEvent、addCustomInterceptors)或调用setConfig时,拦截器不会作用到已创建的session,现在发请求时会打印一条警告日志,提示写在create()之前或重新调用create()(公共头、cookie、baseURL、超时不受影响)
+
 ## [v2.1.0] 2026-12
 
 ### 🐣新特性(API18)

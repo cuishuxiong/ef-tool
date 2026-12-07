@@ -94,6 +94,8 @@ const routes = [
   ['ANY', /^\/api\/test\/text$/, () => [200, 'plain text from eftool mock']],
   // IBWAWF: 业务code为数字
   ['ANY', /^\/api\/test\/bizcode\/(\d+)$/, (req, body, url, m) => [200, { code: Number(m[1]), data: null, msg: '业务异常(mock)' }]],
+  // 私信反馈: addCodeEvent 业务码字段名为 status_code 且为数字
+  ['ANY', /^\/api\/test\/statuscode\/(\d+)$/, (req, body, url, m) => [200, { status_code: Number(m[1]), data: { id: 1 }, message: 'mock' }]],
   // 慢接口: 测 Loading / 超时 / 取消
   ['ANY', /^\/api\/test\/slow\/(\d+)$/, async (req, body, url, m) => {
     await new Promise((r) => setTimeout(r, Number(m[1])));

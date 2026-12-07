@@ -22,6 +22,7 @@ import { EfSysCodeInterceptor } from './EfSysCodeInterceptor';
 import { EfBusinessCodeInterceptor } from './EfBusinessCodeInterceptor';
 import { EfCryptoInterceptor } from './EfCryptoInterceptor';
 import { EfCodeInterceptor } from './EfCodeInterceptor';
+import { Logger } from '@yunkss/ef_core';
 
 /**
  * @Author csx
@@ -70,6 +71,11 @@ export class EfRcp {
    * 封装后的全局rcp对象
    */
   private efRcp: rcp.Session | undefined;
+  /**
+   * create之后又添加拦截器/替换配置的方法名,用于提醒需要重新create(2.1.1新增)
+   * 实测拦截器在createSession时固定,之后再添加不会生效;公共头、cookie、baseURL、超时是按请求读取的,不受影响
+   */
+  private changedAfterCreate: string[] = [];
 
   /**
    * 私有化构造
@@ -114,6 +120,7 @@ export class EfRcp {
       this.efRcp = undefined;
     }
     this.efRcp = rcp.createSession(this.cfg);
+    this.changedAfterCreate = [];
     return this;
   }
 
@@ -125,6 +132,11 @@ export class EfRcp {
     if (this.efRcp === undefined) {
       throw new EfRcpError(12306, '构建efRcpSession异常', '请在构建之前调用create方法创建~');
     }
+    if (this.changedAfterCreate.length > 0) {
+      Logger.warn(`efRcp: create()之后又调用了 ${this.changedAfterCreate.join('、')},拦截器不会作用到已创建的session,` +
+        '请把它们写在create()之前,或者添加后重新调用create()~');
+      this.changedAfterCreate = [];
+    }
     return this.efRcp as rcp.Session;
   }
 
@@ -133,7 +145,7 @@ export class EfRcp {
    * @returns
    */
   private addLogInterceptor(): EfRcp {
-    this.putInterceptor(new RcpLogInterceptor());
+    this.putInterceptor(new RcpLogInterceptor(), 'enableLogInterceptor');
     return this;
   }
 
@@ -165,6 +177,7 @@ export class EfRcp {
    * @returns
    */
   addCustomInterceptors(customInterceptors: rcp.Interceptor[]): EfRcp {
+    this.markChanged('addCustomInterceptors');
     customInterceptors.forEach((interceptor) => {
       if (!this.cfg.interceptors) {
         this.cfg.interceptors = [];
@@ -221,6 +234,7 @@ export class EfRcp {
    * @returns
    */
   setConfig(config: rcp.SessionConfiguration): EfRcp {
+    this.markChanged('setConfig');
     this.cfg = config;
     return this;
   }
@@ -231,7 +245,7 @@ export class EfRcp {
    * @returns
    */
   addSysCodeEvent(codeEvent: efRcpConfig.sysCodeEvent): EfRcp {
-    this.putInterceptor(new EfSysCodeInterceptor(codeEvent));
+    this.putInterceptor(new EfSysCodeInterceptor(codeEvent), 'addSysCodeEvent');
     return this;
   }
 
@@ -241,7 +255,7 @@ export class EfRcp {
    * @returns
    */
   addBusinessCodeEvent(businessCodeEvent: efRcpConfig.businessCodeEvent): EfRcp {
-    this.putInterceptor(new EfBusinessCodeInterceptor(businessCodeEvent));
+    this.putInterceptor(new EfBusinessCodeInterceptor(businessCodeEvent), 'addBusinessCodeEvent');
     return this;
   }
 
@@ -251,7 +265,7 @@ export class EfRcp {
    * @returns
    */
   addCodeEvent(codeEvent: efRcpConfig.codeEvent): EfRcp {
-    this.putInterceptor(new EfCodeInterceptor(codeEvent));
+    this.putInterceptor(new EfCodeInterceptor(codeEvent), 'addCodeEvent');
     return this;
   }
 
@@ -261,7 +275,7 @@ export class EfRcp {
    * @returns
    */
   addCryptoEvent(cryptoEvent: efRcpConfig.cryptoEvent): EfRcp {
-    this.putInterceptor(new EfCryptoInterceptor(cryptoEvent));
+    this.putInterceptor(new EfCryptoInterceptor(cryptoEvent), 'addCryptoEvent');
     return this;
   }
 
@@ -336,7 +350,8 @@ export class EfRcp {
   /**
    * 添加内置拦截器,同类型的拦截器只保留最后一次添加的(避免重复调用导致拦截器重复执行)
    */
-  private putInterceptor(interceptor: rcp.Interceptor): void {
+  private putInterceptor(interceptor: rcp.Interceptor, method: string): void {
+    this.markChanged(method);
     if (!this.cfg.interceptors) {
       this.cfg.interceptors = [];
     }
@@ -345,6 +360,15 @@ export class EfRcp {
       this.cfg.interceptors[index] = interceptor;
     } else {
       this.cfg.interceptors.push(interceptor);
+    }
+  }
+
+  /**
+   * 记录create之后添加的拦截器
+   */
+  private markChanged(method: string): void {
+    if (this.efRcp && !this.changedAfterCreate.includes(method)) {
+      this.changedAfterCreate.push(method);
     }
   }
 

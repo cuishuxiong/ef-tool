@@ -1,6 +1,6 @@
 {
   "name": "@yunkss/ef_secure",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "keywords": [
     "eftool",
     "国密",
@@ -25,7 +25,7 @@
   "dependencies": {
     "@yunkss/ef_core": "2.0.0",
     "@yunkss/ef_crypto": "2.0.0",
-    "@yunkss/ef_rcp": "2.1.0"
+    "@yunkss/ef_rcp": "2.1.1"
   },
   "devDependencies": {},
   "dynamicDependencies": {}

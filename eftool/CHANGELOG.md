@@ -1,5 +1,13 @@
 # Changelog
 
+## [v3.1.2] 2026-12
+
+### 🐞功能优化
+
+* 升级ef_rcp为2.1.1版本
+    * create()之后再添加addCodeEvent、enableLogInterceptor等拦截器时打印警告日志,提示需要写在create()之前或重新create()
+* 示例工程:上传示例使用文件真实的MIME类型和文件名;联调IP统一在AppConfig.LAN_HOST中配置,README新增「运行示例工程」说明
+
 ## [v3.1.1] 2026-12
 
 ### 🐞Bug修复

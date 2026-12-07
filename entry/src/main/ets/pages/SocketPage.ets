@@ -7,6 +7,7 @@
 import { EfSocket, EfSocketError, EfSocketMessage, EfSocketState } from '@yunkss/ef_socket';
 import { ToastUtil } from '@yunkss/eftool';
 import { LengthMetrics } from '@kit.ArkUI';
+import { AppConfig } from '../common/AppConfig';
 
 /**
  * 服务端推送的聊天消息 {"type":"chat","text":"..."}
@@ -58,7 +59,7 @@ class LogLine {
 export struct SocketPage {
   @Consume('NavPathStack') pageStack: NavPathStack;
   //ws-mock的演示路径,可在页面上修改
-  @State url: string = 'ws://192.168.1.84:18092/demo';
+  @State url: string = `${AppConfig.WS_HOST}/demo`;
   @State state: EfSocketState = 'closed';
   @State retry: number = 0;
   @State queueSize: number = 0;

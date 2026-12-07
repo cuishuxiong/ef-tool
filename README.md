@@ -1,6 +1,6 @@
 # <center>eftool</center>
 
-# <center>V3.1.1(API18)</center>
+# <center>V3.1.2(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -164,6 +164,24 @@ export async function requestInWorker(baseURL: string): Promise<string> {
 > eftool拆分后默认保持全量包
 
 > eftool依赖的子模块均无需自行下载,eftool会自动下载对应依赖版本
+
+## 运行示例工程
+
+仓库中的 `entry` 是示例和回归测试工程,联调地址统一在 `entry/src/main/ets/common/AppConfig.ets` 中配置:
+
+1. 把 `AppConfig.LAN_HOST` 改成你电脑的局域网IP(macOS 可用 `ipconfig getifaddr en0` 查看),设备和电脑需在同一个局域网
+2. 构建 ef_secure 的 Java 服务端:`cd tools/ef-secure-java && mvn -q package -DskipTests`
+3. 在仓库根目录执行 `zsh tools/dev-services.sh`,一键启动本机测试服务:
+
+| 端口 | 服务 | 用途 |
+|---|---|---|
+| 18089 | tools/mock-server | rcp/axios/加解密回归 |
+| 18091 | tools/ai-mock | ef_ai、sse 回归与演示 |
+| 18092 | tools/ws-mock | ef_socket 回归与演示 |
+| 18093 | tools/ef-secure-java | ef_secure 回归与演示 |
+| 18088 | ef-axios-java | 示例中的登录等页面(该后端暂未开源,没有时会自动跳过,不影响回归测试) |
+
+node 和 java 的路径可以用环境变量 `NODE`、`JAVA` 覆盖。
 
 ## 🛠️版本说明【重要】
 

@@ -9,11 +9,12 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { EfRcpResponse } from '@yunkss/ef_rcp';
 import { EfTlcp, efSecureConfig } from '@yunkss/ef_secure';
+import { AppConfig } from './AppConfig';
 
 /**
  * TLCP测试服务端地址
  */
-const TLCP_HOST: string = 'https://192.168.1.66';
+const TLCP_HOST: string = AppConfig.TLCP_HOST;
 
 interface HelloResult {
   code?: number;

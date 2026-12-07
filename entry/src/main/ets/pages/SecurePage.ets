@@ -9,6 +9,7 @@ import { rcp } from '@kit.RemoteCommunicationKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { EfRcp, EfRcpClientApi } from '@yunkss/ef_rcp';
 import { EfSecure, EfSecureInterceptor, EfTlcp, efSecureConfig, SecureConst } from '@yunkss/ef_secure';
+import { AppConfig } from '../common/AppConfig';
 
 /**
  * 接口统一返回格式
@@ -73,7 +74,7 @@ class ManInTheMiddle implements rcp.Interceptor {
 export struct SecurePage {
   @Consume('NavPathStack') pageStack: NavPathStack;
   //服务端地址(电脑的局域网IP + ef-secure-java端口)
-  @State serverUrl: string = 'http://192.168.1.84:18093';
+  @State serverUrl: string = AppConfig.SECURE_URL;
   @State tip: string = '先启动 tools/ef-secure-java,再点下面的按钮';
   //①握手
   @State hsKey: string = '';
@@ -88,7 +89,7 @@ export struct SecurePage {
   //③攻击演示
   @State attackLogs: string[] = [];
   //④TLCP
-  @State tlcpHost: string = 'https://192.168.1.66';
+  @State tlcpHost: string = AppConfig.TLCP_HOST;
   @State tlcpMutual: boolean = true;
   @State tlcpResult: string = '';
   private secure?: EfSecureInterceptor;

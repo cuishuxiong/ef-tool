@@ -1,6 +1,6 @@
 # <center>ef_rcp</center>
 
-# <center>V2.1.0(API18)</center>
+# <center>V2.1.1(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -486,7 +486,11 @@ import { efRcpClientApi, efRcpConfig,xxxx} from '@yunkss/ef_rcp'
 
 * setLoadingBuilder 设置自定义Loading弹框内容样式(1.0.8+)
 
-* addCodeEvent 添加系统以及业务编码同时监听(1.0.8+)
+* addCodeEvent 添加系统以及业务编码同时监听(1.0.8+) - 设置后需要调用create重新创建,可批量链式调用后最后再去create
+    * businessCodeName 支持数字/字符串/布尔类型的业务编码,以及 `data.code` 形式的路径(2.0.0+)
+    * listener(sysCode, busCode):sysCode 为HTTP状态码;HTTP非2xx且响应中没有业务编码时 busCode 为 null
+
+> 拦截器(addCodeEvent、addBusinessCodeEvent、enableLogInterceptor、addCustomInterceptors等)在create时固定,之后再添加不会生效。2.1.1起这种情况发请求时会打印一条警告日志
 
 * setProxy 设置全局代理(2.0.0+) - 'system' 跟随系统 | 'no-proxy' 不使用代理 | rcp.WebProxy 自定义代理 - 设置后需要调用create重新创建,可批量链式调用后最后再去create
 

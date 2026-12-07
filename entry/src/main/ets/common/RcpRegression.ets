@@ -2,7 +2,7 @@
  * ef_rcp 回归用例,对应 tools/mock-server/server.mjs 中的 issue 复现接口。
  * 结果同时输出到 hilog(tag: EFVERIFY),便于命令行抓取。
  */
-import { efRcp, efRcpClientApi, efRcpConfig, EfRcpResponse, EfContext } from '@yunkss/eftool';
+import { efRcp, efRcpClientApi, efRcpConfig, EfRcpResponse, EfContext, EfRcp, EfRcpClientApi } from '@yunkss/eftool';
 import fs from '@ohos.file.fs';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -38,6 +38,64 @@ export class RcpRegression {
 
   private static json(value: Object | null | undefined): string {
     return JSON.stringify(value) ?? 'undefined';
+  }
+
+  /**
+   * 私信反馈: addCodeEvent 设置 businessCodeName 为 status_code(数字) 时不回调;
+   * 以及 create() 之后再添加拦截器/公共头是否生效
+   */
+  private static async codeEventCases(baseURL: string): Promise<void> {
+    let sysCode: Object | null = null;
+    let busCode: Object | null = null;
+    const inst = EfRcp.newInstance().setBaseURL(baseURL).enableLogInterceptor(true)
+      .addCodeEvent({
+        businessCodeName: 'status_code', listener: (s: Object | null, b: Object | null) => {
+          sysCode = s;
+          busCode = b;
+        }
+      })
+      .create();
+    const api = new EfRcpClientApi(inst);
+    await api.get<Object>({ url: '/api/test/statuscode/401' });
+    RcpRegression.check('addCodeEvent status_code数字', sysCode === 200 && busCode === 401,
+      `sys=${RcpRegression.json(sysCode)} bus=${RcpRegression.json(busCode)}`);
+    sysCode = null;
+    busCode = null;
+    await api.get<Object>({ url: '/api/test/status/500' });
+    RcpRegression.check('addCodeEvent 非2xx', sysCode === 500 && busCode === null,
+      `sys=${RcpRegression.json(sysCode)} bus=${RcpRegression.json(busCode)}`);
+
+    // create 之后再加: 观察是否生效(只记录,不计入通过率)
+    let lateCode: Object | null = null;
+    const late = EfRcp.newInstance().setBaseURL(baseURL).create();
+    late.addCodeEvent({
+      businessCodeName: 'status_code', listener: (s: Object | null, b: Object | null) => {
+        lateCode = b;
+      }
+    }).addCommonHeaders({ 'x-late': 'yes' });
+    const lateApi = new EfRcpClientApi(late);
+    await lateApi.get<Object>({ url: '/api/test/statuscode/402' });
+    let rLate = await lateApi.post<EchoDTO>({ url: '/api/test/echo', query: { a: 1 } });
+    const lateHeader = rLate.data?.dataRow?.headers?.['x-late'] ?? '';
+    hilog.info(0x0000, 'EFVERIFY', '%{public}s',
+      `INFO create之后再设置: codeEvent回调=${RcpRegression.json(lateCode)} 公共头x-late=${lateHeader}`);
+    // 其他配置在 create 之后修改是否生效(只记录)
+    const probe = EfRcp.newInstance().setBaseURL('http://127.0.0.1:1').create();
+    probe.setBaseURL(baseURL).addCommonCookies({ 'late_cookie': '1' })
+      .setTimeOut({ connectMs: 3000, transferMs: 300 });
+    const probeApi = new EfRcpClientApi(probe);
+    const rProbe = await probeApi.post<EchoDTO>({ url: '/api/test/echo', query: { a: 1 } });
+    const rSlow = await probeApi.get<Object>({ url: '/api/test/slow/1500' });
+    hilog.info(0x0000, 'EFVERIFY', '%{public}s',
+      `INFO create之后再设置: setBaseURL=${rProbe.error ? '不生效' : '生效'} cookie=${rProbe.data?.dataRow?.headers?.['cookie'] ?? ''} ` +
+        `setTimeOut=${rSlow.error ? '生效' : '不生效'}`);
+    // 重新 create 后应生效
+    late.create();
+    lateCode = null;
+    await lateApi.get<Object>({ url: '/api/test/statuscode/403' });
+    rLate = await lateApi.post<EchoDTO>({ url: '/api/test/echo', query: { a: 1 } });
+    RcpRegression.check('重新create后生效', lateCode === 403 && rLate.data?.dataRow?.headers?.['x-late'] === 'yes',
+      `code=${RcpRegression.json(lateCode)} header=${rLate.data?.dataRow?.headers?.['x-late']}`);
   }
 
   static async run(baseURL: string): Promise<string> {
@@ -149,6 +207,8 @@ export class RcpRegression {
       efRcpClientApi.get<Object>({ url: '/api/test/slow/200', loading: true })
     ]);
     RcpRegression.check('concurrent loading', all.every((r) => r.error === undefined), RcpRegression.json(all.map((r) => r.statusCode)));
+
+    await RcpRegression.codeEventCases(baseURL);
 
     const summary = `rcp回归 ${RcpRegression.lines.length - RcpRegression.failed}/${RcpRegression.lines.length} 通过`;
     hilog.info(0x0000, 'EFVERIFY', '%{public}s', summary);

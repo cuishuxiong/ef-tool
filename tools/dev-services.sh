@@ -7,8 +7,9 @@
 #   18093 tools/ef-secure-java ef_secure 回归与演示
 # 用法: zsh tools/dev-services.sh      日志在 tools/.logs/
 ROOT=${0:A:h:h}
-NODE=/Applications/DevEco-Studio.app/Contents/tools/node/bin/node
-JAVA=/Library/Java/JavaVirtualMachines/jdk-11.jdk/Contents/Home/bin/java
+# NODE/JAVA/AXIOS_JAR 可用同名环境变量覆盖
+NODE=${NODE:-/Applications/DevEco-Studio.app/Contents/tools/node/bin/node}
+JAVA=${JAVA:-/Library/Java/JavaVirtualMachines/jdk-11.jdk/Contents/Home/bin/java}
 AXIOS_JAR=${AXIOS_JAR:-/Users/csx/Study/ef-axios-java/target/ef-axios-java-1.0.0.jar}
 SECURE_JAR=$ROOT/tools/ef-secure-java/target/ef-secure-java-1.0.0.jar
 LOG=$ROOT/tools/.logs
@@ -31,7 +32,15 @@ start() { # 名称 端口 命令...
   echo "[$name] 已启动 端口 $port 日志 $LOG/$name.log"
 }
 
-start axios-java 18088 $JAVA -Dfile.encoding=UTF-8 -jar $AXIOS_JAR
+if [ -f $AXIOS_JAR ]; then
+  # 上传接口保存到工作目录下的 ./uploads,放到已忽略的 tools/.logs 下,避免弄脏仓库
+  mkdir -p $LOG/uploads
+  cd $LOG
+  start axios-java 18088 $JAVA -Dfile.encoding=UTF-8 -jar $AXIOS_JAR
+  cd $ROOT
+else
+  echo "[axios-java] 未找到 $AXIOS_JAR,跳过(示例的登录等页面需要该后端,回归测试不需要)"
+fi
 start mock 18089 $NODE $ROOT/tools/mock-server/server.mjs --port 18089
 start ai-mock 18091 $NODE $ROOT/tools/ai-mock/server.mjs --port 18091
 start ws-mock 18092 $NODE $ROOT/tools/ws-mock/server.mjs --port 18092

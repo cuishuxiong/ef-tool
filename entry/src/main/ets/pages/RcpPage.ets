@@ -25,6 +25,14 @@ class UserDTO extends User {
   }
 }
 
+/**
+ * 选择的文件
+ */
+interface SelectedFile {
+  name: string;
+  content: ArrayBuffer;
+}
+
 @Component
 struct RcpPage {
   @Consume('NavPathStack') pageStack: NavPathStack;
@@ -144,17 +152,15 @@ struct RcpPage {
     this.message = JSON.stringify(dto);
   }
 
-  async selectImage(): Promise<ArrayBuffer> {
+  async selectImage(): Promise<SelectedFile | undefined> {
     //拉起选中照片
     let result = await PickerUtil.selectPhotoVideo();
     //判断是否成功
     if (result && result.length > 0) {
       //获取选中照片uri
       let item = result[0];
-      //创建文件信息
-      let fileUriObject = new fileUri.FileUri(item);
       //获取文件名
-      let name = fileUriObject.name;
+      let name = new fileUri.FileUri(item).name;
       //打开文件
       let file = fs.openSync(item, fs.OpenMode.READ_ONLY);
       //读取文件大小
@@ -165,23 +171,47 @@ struct RcpPage {
       fs.readSync(file.fd, bufferImg);
       //关闭文件流
       fs.closeSync(file);
-      return bufferImg;
+      return { name: name, content: bufferImg };
     }
-    return new ArrayBuffer(12);
+    return undefined;
+  }
+
+  /**
+   * 根据文件后缀获取MIME类型,文件部分的contentType要填文件本身的类型,而不是multipart/form-data
+   */
+  getMimeType(fileName: string): string {
+    const ext = fileName.includes('.') ? fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase() : '';
+    const types: Record<string, string> = {
+      'png': 'image/png',
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'gif': 'image/gif',
+      'webp': 'image/webp',
+      'bmp': 'image/bmp',
+      'heic': 'image/heic',
+      'heif': 'image/heif',
+      'mp4': 'video/mp4',
+      'mov': 'video/quicktime'
+    };
+    return types[ext] ?? 'application/octet-stream';
   }
 
   async testUploadFile() {
-    let arr = await this.selectImage();
+    let selected = await this.selectImage();
+    if (!selected) {
+      this.message = '未选择文件';
+      return;
+    }
     //上传
     let dto =
       await efRcpClientApi.uploadFile<OutDTO<string>>({
         url: '/api/eftool/upload',
         fileInfo: {
           "file": {
-            contentType: 'multipart/form-data',
-            remoteFileName: 'newRcp0819.png',
+            contentType: this.getMimeType(selected.name),
+            remoteFileName: selected.name,
             contentOrPath: {
-              content: arr
+              content: selected.content
             }
           }
         }
