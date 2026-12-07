@@ -1,5 +1,18 @@
 # Changelog
 
+## [v3.1.0] 2026-12
+
+### 🐣新特性(API18)
+
+* 新增独立包ef_ai(大模型对话)、ef_socket(WebSocket长连接)、ef_secure(国密安全通信),不包含在eftool中,需要单独安装,详见README中的3.1.0新增内容
+* 导出EfRcpCancel、EfSseMessage、EfSseParser
+
+### 🐞功能优化
+
+* 升级ef_rcp为2.1.0版本
+    * 新增sse()流式请求,可用于大模型打字机效果、服务端推送
+    * 新增stream()原始流式请求,用于NDJSON、纯文本等非SSE格式的流式接口
+
 ## [v3.0.0] 2026-12
 
 ### 🐣新特性(API18)

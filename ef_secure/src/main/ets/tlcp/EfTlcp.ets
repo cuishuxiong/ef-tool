@@ -134,7 +134,7 @@ export class EfTlcp {
    */
   private static checkOptions(options: efSecureConfig.tlcpOptions): string {
     if (!options || !options.url || !options.url.startsWith('https://')) {
-      return 'url必须是https开头的完整地址,如 https://192.168.1.66:24443/api';
+      return 'url必须是https开头的完整地址,如 https://api.xxx.com/api';
     }
     if (!options.caPath) {
       return '请传入caPath(签发服务端证书的CA根证书沙箱路径),可用 EfTlcp.prepareCert(\'tlcp/ca.crt\') 从rawfile复制';

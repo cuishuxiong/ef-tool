@@ -6,7 +6,7 @@
   "author": "",
   "license": "",
   "dependencies": {
-    "@yunkss/eftool": "3.0.0",
+    "@yunkss/eftool": "3.1.0",
     "@yunkss/ef_audio": "2.0.0",
     "@yunkss/ef_rcp": "2.1.0",
     "@yunkss/ef_socket": "1.0.0",

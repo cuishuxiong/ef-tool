@@ -1,6 +1,6 @@
 # <center>eftool</center>
 
-# <center>V3.0.0(API18)</center>
+# <center>V3.1.0(API18)</center>
 
 --------------------------------------------------------------------------------
 
@@ -32,6 +32,9 @@
 | @yunkss/ef_axios(已发布)      | 提供网络请求efAxios相关      |
 | @yunkss/ef_rcp(已发布)        | 提供网络请求efRcp相关        |
 | @yunkss/ef_ui(已发布)         | 提供弹窗,级联,Loading等UI相关 |
+| @yunkss/ef_ai(3.1新增)        | 提供大模型对话相关(需单独安装)      |
+| @yunkss/ef_socket(3.1新增)    | 提供WebSocket长连接相关(需单独安装) |
+| @yunkss/ef_secure(3.1新增)    | 提供国密安全通信相关(需单独安装)     |
 
 ### 🎁eftool名称的由来
 
@@ -48,6 +51,39 @@ eftool = Efficient + Tool，Efficient是高效的表示，Tool表示工具。
 ```
 ohpm install @yunkss/eftool
 ```
+
+## 3.1.0新增内容
+
+> 3.1.0在3.0.0基础上只新增功能,没有不兼容改动,直接升级即可
+
+1.ef_rcp升级为2.1.0,新增`sse()`流式请求(大模型打字机效果、服务端推送),eftool已包含,直接使用`efRcpClientApi.sse()`
+
+2.新增3个独立包,**不包含在eftool中,按需单独安装**,最低同样兼容API18
+
+| 模块                 | 介绍                                                       | 安装                              |
+|--------------------|----------------------------------------------------------|---------------------------------|
+| @yunkss/ef_ai      | 大模型对话,兼容OpenAI协议(DeepSeek、通义千问、Kimi等),流式输出、思考内容、多轮会话、流式文本组件 | `ohpm install @yunkss/ef_ai`     |
+| @yunkss/ef_socket  | WebSocket长连接,心跳保活、断线自动重连、离线消息队列、按type分发消息                  | `ohpm install @yunkss/ef_socket` |
+| @yunkss/ef_secure  | 国密安全通信,给ef_rcp请求加上SM2握手+SM4加密+SM3签名+防重放,附带Java服务端;国密HTTPS(TLCP) | `ohpm install @yunkss/ef_secure` |
+
+```ts
+//大模型流式对话
+EfAi.create({ apiKey: '你的Key' }).chatStream('你好', {
+  onDelta: (text: string, full: string) => this.answer = full
+});
+
+//WebSocket长连接,默认开启心跳、断线重连、离线队列;服务端推送{"type":"chat",...}时触发
+const ws = EfSocket.create({ url: 'wss://xxx/ws' });
+ws.on<ChatMsg>('chat', (data: ChatMsg) => console.info(data.text));
+ws.connect();
+
+//国密加密通道,作为ef_rcp拦截器一行接入,业务代码不用改
+efRcp.setBaseURL('https://api.xxx.com')
+  .addCustomInterceptors([EfSecure.interceptor({ serverPubKey: '服务端SM2公钥' })])
+  .create();
+```
+
+> 各包详细用法见对应模块的README.md
 
 ## 升级说明
 
@@ -131,7 +167,7 @@ export async function requestInWorker(baseURL: string): Promise<string> {
 
 ## 🛠️版本说明【重要】
 
-> - <span style='color:red;'>3.0.x版本系列兼容**API18**(子包2.0.x)</span>
+> - <span style='color:red;'>3.0.x/3.1.x版本系列兼容**API18**(子包2.x)</span>
 
 > - <span style='color:red;'>2.0.x版本系列兼容**API12**</span>
 
@@ -175,6 +211,12 @@ export async function requestInWorker(baseURL: string): Promise<string> {
 [//]: # (### @yunkss/ef_media eftool的媒体相关工具包[地址]&#40;&#41;)
 
 ### @yunkss/ef_ui eftool的UI组件封装包[地址](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_ui)
+
+### @yunkss/ef_ai eftool的大模型对话包(3.1新增,需单独安装)[地址](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_ai)
+
+### @yunkss/ef_socket eftool的WebSocket长连接包(3.1新增,需单独安装)[地址](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_socket)
+
+### @yunkss/ef_secure eftool的国密安全通信包(3.1新增,需单独安装)[地址](https://ohpm.openharmony.cn/#/cn/detail/@yunkss%2Fef_secure)
 
 ## 特别鸣谢
 
